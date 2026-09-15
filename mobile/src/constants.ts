@@ -1,5 +1,12 @@
-// Адрес backend. Для эмулятора Android localhost хоста — 10.0.2.2, для телефона — IP компьютера в Wi-Fi.
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8000').replace(/\/$/, '');
+// Адрес собственного backend. Не задан — приложение работает автономно: анализ на телефоне,
+// товары из Open Food Facts напрямую, свои продукты хранятся только на устройстве.
+// С сервером добавляются общая база с модерацией, обновление словаря и распознавание кириллицы.
+export const API_URL: string | null = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/$/, '') || null;
+export const SERVER_ENABLED = API_URL !== null;
+
+export const OFF_BASE_URL = 'https://world.openfoodfacts.org';
+// OFF просит указывать приложение в User-Agent, чтобы отличать клиентов от ботов.
+export const OFF_USER_AGENT = 'Sostav/0.1 (mobile app; Kazakhstan)';
 
 export const LANGS = ['ru', 'kk', 'en'] as const;
 export type Lang = (typeof LANGS)[number];

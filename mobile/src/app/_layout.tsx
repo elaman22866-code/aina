@@ -4,14 +4,19 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SERVER_ENABLED } from '@/constants';
 import { ProfileProvider, useProfile } from '@/hooks/use-profile';
 import { deviceLang, useT } from '@/i18n';
 import { getDb } from '@/lib/db';
+import { getLexicon } from '@/lib/dictionary';
 import { refreshDictionary, syncHistory } from '@/lib/sync';
 
 function BackgroundSync() {
   useEffect(() => {
-    // Офлайн-кэш словаря и выгрузка истории: при запуске и возвращении в приложение.
+    // Словарь строится заранее, чтобы первый скан не ждал индекса синонимов.
+    getLexicon().catch(() => {});
+    if (!SERVER_ENABLED) return;
+    // С сервером: обновление словаря и выгрузка истории при запуске и возвращении в приложение.
     const run = () => {
       getDb()
         .then(() => Promise.allSettled([refreshDictionary(), syncHistory()]))

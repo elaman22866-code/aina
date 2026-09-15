@@ -1,30 +1,36 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, SectionTitle, Segmented } from '@/components/ui';
-import { ALLERGEN_CODES, type Lang } from '@/constants';
+import { ALLERGEN_CODES, type Lang, SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { deleteAccount } from '@/lib/api';
-import { getMeta, wipeLocalData } from '@/lib/db';
+import { wipeLocalData } from '@/lib/db';
+import { dictionaryInfo } from '@/lib/dictionary';
 import { refreshDictionary } from '@/lib/sync';
-import { spacing, usePalette } from '@/theme';
+import { getVisionKey, setVisionKey } from '@/lib/vision';
+import { radius, spacing, usePalette } from '@/theme';
 
 export function ProfileScreen() {
   const t = useT();
   const palette = usePalette();
   const { profile, setLang, toggleAllergen } = useProfile();
-  const [dictionary, setDictionary] = useState<{ version: string; count: string } | null>(null);
+  const [dictionary, setDictionary] = useState<{ version: string; count: number } | null>(null);
   const [updating, setUpdating] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [hasVisionKey, setHasVisionKey] = useState(false);
+  const [visionDraft, setVisionDraft] = useState('');
 
   async function loadDictionaryInfo() {
-    const [version, count] = await Promise.all([getMeta('dictionary_version'), getMeta('dictionary_count')]);
-    setDictionary(version ? { version, count: count ?? '0' } : null);
+    setDictionary(await dictionaryInfo().catch(() => null));
   }
 
   useEffect(() => {
     loadDictionaryInfo();
+    getVisionKey()
+      .then((key) => setHasVisionKey(!!key))
+      .catch(() => {});
   }, []);
 
   async function updateDictionary() {
@@ -41,17 +47,25 @@ export function ProfileScreen() {
     }
   }
 
+  async function saveVisionKey(value: string | null) {
+    await setVisionKey(value);
+    setHasVisionKey(!!value?.trim());
+    setVisionDraft('');
+  }
+
   function confirmDelete() {
-    Alert.alert(t('deleteData'), t('deleteConfirm'), [
+    Alert.alert(t('deleteData'), SERVER_ENABLED ? t('deleteConfirm') : t('deleteConfirmLocal'), [
       { text: t('cancel'), style: 'cancel' },
       {
         text: t('delete'),
         style: 'destructive',
         onPress: async () => {
-          try {
-            await deleteAccount();
-          } catch {
-            // сервер недоступен — локальные данные всё равно удаляем
+          if (SERVER_ENABLED) {
+            try {
+              await deleteAccount();
+            } catch {
+              // сервер недоступен — локальные данные всё равно удаляем
+            }
           }
           await wipeLocalData();
         },
@@ -60,7 +74,11 @@ export function ProfileScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ backgroundColor: palette.background }}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <Card>
         <SectionTitle>{t('language')}</SectionTitle>
         <View style={styles.langRow}>
@@ -91,6 +109,34 @@ export function ProfileScreen() {
         ))}
       </Card>
 
+      {SERVER_ENABLED ? null : (
+        <Card>
+          <SectionTitle>{t('visionTitle')}</SectionTitle>
+          {hasVisionKey ? (
+            <>
+              <Text style={{ color: palette.text }}>{t('visionActive')}</Text>
+              <Button title={t('visionRemove')} variant="secondary" onPress={() => saveVisionKey(null)} />
+            </>
+          ) : (
+            <>
+              <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('visionHint')}</Text>
+              <TextInput
+                value={visionDraft}
+                onChangeText={setVisionDraft}
+                placeholder={t('visionPlaceholder')}
+                placeholderTextColor={palette.muted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                style={[styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }]}
+                accessibilityLabel={t('visionPlaceholder')}
+              />
+              <Button title={t('visionSave')} onPress={() => saveVisionKey(visionDraft)} disabled={!visionDraft.trim()} />
+            </>
+          )}
+        </Card>
+      )}
+
       <Card>
         <SectionTitle>{t('dictionary')}</SectionTitle>
         {dictionary ? (
@@ -98,13 +144,21 @@ export function ProfileScreen() {
             {t('dictionaryVersion', { version: dictionary.version, count: dictionary.count })}
           </Text>
         ) : null}
-        {status ? <Text style={{ color: palette.muted }}>{status}</Text> : null}
-        <Button title={t('dictionaryUpdate')} variant="secondary" onPress={updateDictionary} loading={updating} />
+        {SERVER_ENABLED ? (
+          <>
+            {status ? <Text style={{ color: palette.muted }}>{status}</Text> : null}
+            <Button title={t('dictionaryUpdate')} variant="secondary" onPress={updateDictionary} loading={updating} />
+          </>
+        ) : (
+          <Text style={{ color: palette.muted }}>{t('dictionaryBundled')}</Text>
+        )}
       </Card>
 
       <Card>
         <SectionTitle>{t('privacy')}</SectionTitle>
-        <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('privacyText')}</Text>
+        <Text style={{ color: palette.muted, lineHeight: 20 }}>
+          {SERVER_ENABLED ? t('privacyText') : t('privacyTextLocal')}
+        </Text>
         <Button title={t('deleteData')} variant="danger" onPress={confirmDelete} />
       </Card>
     </ScrollView>
@@ -122,4 +176,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   switchLabel: { fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
 });

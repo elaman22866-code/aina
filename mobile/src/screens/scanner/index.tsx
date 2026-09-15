@@ -23,7 +23,7 @@ import { radius, spacing } from '@/theme';
 
 export type ScanMode = 'barcode' | 'ingredients';
 
-// UPC-A отдельного типа нет: сканер отдаёт его как EAN-13 с ведущим нулём, сервер нормализует.
+// UPC-A отдельного типа нет: сканер отдаёт его как EAN-13 с ведущим нулём (см. normalizeBarcode).
 const BARCODE_TYPES: ScannedObjectType[] = ['ean-13', 'ean-8', 'upc-e'];
 // Один и тот же код в кадре приходит десятки раз в секунду — открываем карточку один раз.
 const SAME_CODE_COOLDOWN_MS = 4000;
@@ -76,7 +76,8 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
     try {
       const photo = await photoOutput.capturePhotoToFile({ enableShutterSound: false }, {});
       const result = await recognizeIngredients(photo.filePath, profile.lang);
-      if (!result.text.trim()) {
+      // Пустой текст допустим, только если распознавать было нечем: состав можно ввести вручную.
+      if (!result.text.trim() && !result.limited) {
         setError(t('ocrFailed'));
         return;
       }
@@ -88,7 +89,7 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
           confidence: result.confidence != null ? String(result.confidence) : '',
           imageUri: result.imageUri,
           barcode: barcode ?? '',
-          offline: result.offline ? '1' : '',
+          limited: result.limited ? '1' : '',
           elapsedMs: String(result.elapsedMs),
         },
       });

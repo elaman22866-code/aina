@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { RiskDot } from '@/components/score-badge';
+import { SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
-import { NetworkError, searchProducts } from '@/lib/api';
-import { searchCached } from '@/lib/db';
+import { normalizeBarcode, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
 import { radius, spacing, usePalette } from '@/theme';
 
@@ -31,25 +31,13 @@ export function SearchScreen() {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const found = await searchProducts(q, profile.lang);
+        const result = await searchProducts(q, profile.lang);
         if (!cancelled) {
-          setItems(found);
-          setOffline(false);
+          setItems(result.items);
+          setOffline(result.offline);
         }
-      } catch (e) {
-        if (!(e instanceof NetworkError) || cancelled) return;
-        const cached = await searchCached(q);
-        setItems(
-          cached.map((c) => ({
-            id: c.id,
-            barcode: c.barcode,
-            name: c.name,
-            brand: c.brand,
-            score: c.classification.score,
-            overall: c.classification.overall,
-          })),
-        );
-        setOffline(true);
+      } catch {
+        if (!cancelled) setItems([]);
       } finally {
         if (!cancelled) setSearched(true);
       }
@@ -59,6 +47,10 @@ export function SearchScreen() {
       clearTimeout(timer);
     };
   }, [query, profile.lang]);
+
+  // Введённый штрихкод можно сразу найти в Open Food Facts, даже если его нет среди сохранённых.
+  const typedBarcode = normalizeBarcode(query.trim());
+  const note = offline ? t('searchOffline') : !SERVER_ENABLED && query.trim().length >= MIN_QUERY ? t('searchLocal') : null;
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -72,13 +64,24 @@ export function SearchScreen() {
         style={[styles.input, { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border }]}
         accessibilityLabel={t('searchPlaceholder')}
       />
-      {offline ? <Text style={[styles.note, { color: palette.muted }]}>{t('searchOffline')}</Text> : null}
+      {note ? <Text style={[styles.note, { color: palette.muted }]}>{note}</Text> : null}
+      {typedBarcode ? (
+        <Pressable
+          style={[styles.row, { borderBottomColor: palette.border }]}
+          onPress={() => router.push({ pathname: '/barcode/[code]', params: { code: typedBarcode } })}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.name, { color: palette.accent }]}>{t('searchByBarcode', { code: typedBarcode })}</Text>
+        </Pressable>
+      ) : null}
       <FlatList
         data={items}
         keyExtractor={(p) => p.id}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          searched ? <Text style={[styles.note, { color: palette.muted }]}>{t('searchEmpty')}</Text> : null
+          searched && !typedBarcode ? (
+            <Text style={[styles.note, { color: palette.muted }]}>{t('searchEmpty')}</Text>
+          ) : null
         }
         renderItem={({ item }) => (
           <Pressable

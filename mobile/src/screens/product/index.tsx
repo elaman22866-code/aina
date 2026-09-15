@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, CenteredState, Loading } from '@/components/ui';
+import { SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
-import { getProduct, lookupBarcode, NetworkError } from '@/lib/api';
-import { cacheCard, cachedCard, saveScan } from '@/lib/db';
+import { NetworkError } from '@/lib/api';
+import { saveScan } from '@/lib/db';
+import { cachedProduct, isLocalCard, lookupBarcode, refreshProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
 import type { Analysis, ProductCard } from '@/lib/types';
 import { spacing, usePalette } from '@/theme';
@@ -18,11 +20,11 @@ type State =
   | { kind: 'loading' }
   | { kind: 'card'; card: ProductCard; offline: boolean }
   | { kind: 'not-found'; barcode: string; pending: boolean; preview: Analysis | null }
-  | { kind: 'error' };
+  | { kind: 'error'; barcode: string | null };
 
 /**
  * Карточка продукта по штрихкоду (после скана) или по id (из истории и поиска).
- * Сначала мгновенно показывается кэш, затем карточка обновляется с сервера.
+ * Карточка из кэша телефона показывается мгновенно, затем обновляется из сети.
  */
 export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id?: string; scannedAt?: number }) {
   const t = useT();
@@ -32,30 +34,37 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   const recorded = useRef(false);
 
   const load = useCallback(async () => {
-    const cached = await cachedCard(barcode ? { barcode } : { id });
+    const cached = await cachedProduct(barcode ? { barcode } : { id }, profile.lang).catch(() => null);
     if (cached) setState({ kind: 'card', card: cached, offline: false });
+
+    // Свою карточку не перезаписываем данными из сети: состав пользователь проверил сам.
+    if (cached && isLocalCard(cached)) {
+      if (barcode) record(cached);
+      return;
+    }
 
     try {
       if (barcode) {
         const result = await lookupBarcode(barcode, profile.lang);
         if (result.found) {
-          await cacheCard(result.card, profile.lang);
           setState({ kind: 'card', card: result.card, offline: false });
           record(result.card);
+        } else if (cached) {
+          record(cached);
         } else {
-          setState({ kind: 'not-found', barcode, pending: result.pending_submission, preview: result.preview });
+          setState({ kind: 'not-found', barcode: result.barcode, pending: result.pending, preview: result.preview });
         }
       } else if (id) {
-        const card = await getProduct(id, profile.lang);
-        await cacheCard(card, profile.lang);
-        setState({ kind: 'card', card, offline: false });
+        const fresh = await refreshProduct(id, profile.lang);
+        if (fresh) setState({ kind: 'card', card: fresh, offline: false });
+        else if (!cached) setState({ kind: 'error', barcode: null });
       }
     } catch (error) {
       if (cached) {
         setState({ kind: 'card', card: cached, offline: error instanceof NetworkError });
         if (barcode) record(cached);
       } else {
-        setState({ kind: 'error' });
+        setState({ kind: 'error', barcode: barcode ?? null });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,12 +92,22 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
     load();
   }, [load]);
 
+  const photographIngredients = (code: string) =>
+    router.replace({ pathname: '/', params: { mode: 'ingredients', barcode: code } });
+
   if (state.kind === 'loading') return <Loading label={t('loading')} />;
 
   if (state.kind === 'error') {
     return (
-      <CenteredState title={t('networkError')}>
+      <CenteredState title={SERVER_ENABLED ? t('networkError') : t('networkErrorLocal')}>
         <Button title={t('retry')} onPress={load} />
+        {state.barcode ? (
+          <Button
+            title={t('scanIngredients')}
+            variant="secondary"
+            onPress={() => photographIngredients(state.barcode!)}
+          />
+        ) : null}
       </CenteredState>
     );
   }
@@ -101,12 +120,9 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             {state.pending ? t('pendingTitle') : t('notFoundTitle')}
           </Text>
           <Text style={[styles.text, { color: palette.muted }]}>
-            {state.pending ? t('pendingText') : t('notFoundText')}
+            {state.pending ? t('pendingText') : SERVER_ENABLED ? t('notFoundText') : t('notFoundTextLocal')}
           </Text>
-          <Button
-            title={t('scanIngredients')}
-            onPress={() => router.replace({ pathname: '/', params: { mode: 'ingredients', barcode: state.barcode } })}
-          />
+          <Button title={t('scanIngredients')} onPress={() => photographIngredients(state.barcode)} />
         </View>
         {state.preview ? <AnalysisView analysis={state.preview} /> : null}
       </ScrollView>
@@ -114,6 +130,7 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   }
 
   const { card, offline } = state;
+  const sourceLabel = { off: t('sourceOff'), local: t('sourceLocal') }[card.source as string] ?? t('sourceCommunity');
   return (
     <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
       {offline ? <Text style={[styles.banner, { color: palette.muted }]}>{t('offlineCached')}</Text> : null}
@@ -122,16 +139,17 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
           <Image source={{ uri: card.images.front }} style={styles.photo} contentFit="contain" />
         ) : null}
         <View style={styles.headerText}>
-          <Text style={[styles.title, { color: palette.text }]}>{card.name ?? card.barcode}</Text>
+          <Text style={[styles.title, { color: palette.text }]}>{card.name ?? card.barcode ?? t('appName')}</Text>
           <Text style={[styles.text, { color: palette.muted }]}>
             {[card.brand, card.quantity, card.barcode].filter(Boolean).join(' · ')}
           </Text>
         </View>
       </View>
       <AnalysisView analysis={card} />
-      <Text style={[styles.source, { color: palette.muted }]}>
-        {card.source === 'off' ? t('sourceOff') : t('sourceCommunity')}
-      </Text>
+      {isLocalCard(card) && card.barcode ? (
+        <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card.barcode!)} />
+      ) : null}
+      <Text style={[styles.source, { color: palette.muted }]}>{sourceLabel}</Text>
     </ScrollView>
   );
 }

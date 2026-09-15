@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, SectionTitle } from '@/components/ui';
+import { SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
-import { analyzeText, createSubmission, NetworkError, uploadSubmissionImage } from '@/lib/api';
+import { createSubmission, NetworkError, uploadSubmissionImage } from '@/lib/api';
 import { saveScan } from '@/lib/db';
-import { analyzeOffline } from '@/lib/offline';
+import { analyzeLocally, saveLocalProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
 import type { Analysis } from '@/lib/types';
 import { AnalysisView } from '@/screens/product/analysis-view';
@@ -19,15 +20,17 @@ export type ComposeParams = {
   confidence: number | null;
   imageUri: string | null;
   barcode: string | null;
-  offline: boolean;
+  /** Кириллицу распознать было нечем — пользователь дописывает состав сам */
+  limited: boolean;
   elapsedMs: number | null;
 };
 
-const PREVIEW_DEBOUNCE_MS = 500;
+// Анализ идёт на телефоне за миллисекунды — короткая пауза только чтобы не считать на каждую букву.
+const PREVIEW_DEBOUNCE_MS = 150;
 
 /**
- * Результат OCR: пользователь правит текст, оценка пересчитывается на лету,
- * затем продукт уходит в очередь модерации.
+ * Результат OCR: пользователь правит текст, оценка пересчитывается на лету.
+ * Без сервера продукт сохраняется на телефоне, с сервером — уходит в очередь модерации.
  */
 export function ComposeScreen(params: ComposeParams) {
   const t = useT();
@@ -37,62 +40,78 @@ export function ComposeScreen(params: ComposeParams) {
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState(params.barcode ?? '');
   const [preview, setPreview] = useState<Analysis | null>(null);
-  const [offline, setOffline] = useState(params.offline);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      if (!text.trim()) return setPreview(null);
-      try {
-        setPreview(await analyzeText(text, profile.lang));
-        setOffline(false);
-      } catch (e) {
-        if (e instanceof NetworkError) {
-          setPreview(await analyzeOffline(text, profile.lang));
-          setOffline(true);
-        }
-      }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const analysis = text.trim() ? await analyzeLocally(text, profile.lang).catch(() => null) : null;
+      if (!cancelled) setPreview(analysis);
     }, PREVIEW_DEBOUNCE_MS);
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      cancelled = true;
+      clearTimeout(timer);
     };
   }, [text, profile.lang]);
+
+  async function saveLocally() {
+    const card = await saveLocalProduct({
+      text,
+      name: name.trim() || null,
+      barcode: barcode.trim() || null,
+      lang: profile.lang,
+    });
+    await saveScan({
+      mode: 'ocr',
+      barcode: card.barcode,
+      product_id: card.id,
+      submission_id: null,
+      name: card.name,
+      score: card.classification.score,
+      risk: card.classification.overall,
+      recognition_ms: params.elapsedMs,
+    });
+    router.replace({ pathname: '/product/[id]', params: { id: card.id } });
+  }
+
+  async function submitToServer() {
+    const edited = text.trim() !== params.text.trim() ? text : null;
+    const submission = await createSubmission({
+      barcode: barcode.trim() || null,
+      proposed_name: name.trim() || null,
+      ocr_text: params.text,
+      edited_text: edited,
+      ocr_engine: params.engine,
+      ocr_confidence: params.confidence,
+      lang: profile.lang,
+    });
+    if (params.imageUri) {
+      // Фото — для модератора; ошибка загрузки не должна терять саму заявку.
+      uploadSubmissionImage(submission.id, 'ingredients', params.imageUri).catch(() => {});
+    }
+    await saveScan({
+      mode: 'ocr',
+      barcode: barcode.trim() || null,
+      product_id: null,
+      submission_id: submission.id,
+      name: name.trim() || null,
+      score: submission.preview.classification.score,
+      risk: submission.preview.classification.overall,
+      recognition_ms: params.elapsedMs,
+    });
+    syncHistory();
+    setPreview(submission.preview);
+    setDone(true);
+  }
 
   async function submit() {
     setSubmitting(true);
     setError(null);
     try {
-      const edited = text.trim() !== params.text.trim() ? text : null;
-      const submission = await createSubmission({
-        barcode: barcode.trim() || null,
-        proposed_name: name.trim() || null,
-        ocr_text: params.text,
-        edited_text: edited,
-        ocr_engine: params.engine,
-        ocr_confidence: params.confidence,
-        lang: profile.lang,
-      });
-      if (params.imageUri) {
-        // Фото — для модератора; ошибка загрузки не должна терять саму заявку.
-        uploadSubmissionImage(submission.id, 'ingredients', params.imageUri).catch(() => {});
-      }
-      await saveScan({
-        mode: 'ocr',
-        barcode: barcode.trim() || null,
-        product_id: null,
-        submission_id: submission.id,
-        name: name.trim() || null,
-        score: submission.preview.classification.score,
-        risk: submission.preview.classification.overall,
-        recognition_ms: params.elapsedMs,
-      });
-      syncHistory();
-      setPreview(submission.preview);
-      setDone(true);
+      if (SERVER_ENABLED) await submitToServer();
+      else await saveLocally();
     } catch (e) {
       setError(e instanceof NetworkError ? t('networkError') : String((e as Error).message));
     } finally {
@@ -101,6 +120,13 @@ export function ComposeScreen(params: ComposeParams) {
   }
 
   const inputStyle = [styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }];
+  const submitTitle = SERVER_ENABLED
+    ? submitting
+      ? t('submitting')
+      : t('submit')
+    : submitting
+      ? t('savingLocal')
+      : t('saveLocal');
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -117,7 +143,9 @@ export function ComposeScreen(params: ComposeParams) {
         ) : (
           <Card>
             <Text style={[styles.title, { color: palette.text }]}>{t('composeTitle')}</Text>
-            <Text style={{ color: palette.muted }}>{t('composeHint')}</Text>
+            <Text style={{ color: params.limited ? palette.danger : palette.muted }}>
+              {params.limited ? t('composeLimited') : t('composeHint')}
+            </Text>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -137,16 +165,10 @@ export function ComposeScreen(params: ComposeParams) {
               accessibilityLabel={t('barcode')}
             />
             {error ? <Text style={{ color: palette.danger }}>{error}</Text> : null}
-            <Button
-              title={submitting ? t('submitting') : t('submit')}
-              onPress={submit}
-              loading={submitting}
-              disabled={!text.trim() || offline}
-            />
+            <Button title={submitTitle} onPress={submit} loading={submitting} disabled={!text.trim()} />
           </Card>
         )}
 
-        {offline ? <Text style={[styles.note, { color: palette.muted }]}>{t('offlinePreview')}</Text> : null}
         {preview ? <AnalysisView analysis={preview} /> : null}
         <View style={{ height: spacing.xl }} />
       </ScrollView>
@@ -159,5 +181,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700' },
   input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
   textArea: { minHeight: 160, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
-  note: { fontSize: 13, textAlign: 'center' },
 });

@@ -36,6 +36,8 @@ type RequestOptions = {
 };
 
 async function request(path: string, options: RequestOptions = {}): Promise<Response> {
+  // Автономный режим: сервера нет, вызывающий код ведёт себя как без сети.
+  if (!API_URL) throw new NetworkError('server disabled');
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   if (options.lang) headers['Accept-Language'] = options.lang;
   if (options.json !== undefined) headers['Content-Type'] = 'application/json';

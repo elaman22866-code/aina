@@ -2,3 +2,9 @@
 *.png binary
 *.jpg binary
 *.bat text eol=crlf
+# Генерируются backend/scripts/export_mobile_dictionary.py — правьте data/, а не эти файлы.
+mobile/assets/dictionary.json linguist-generated=true -diff
+mobile/src/lib/analysis/__fixtures__/*.json linguist-generated=true -diff
+# Генерируются backend/scripts/export_mobile_dictionary.py — правьте data/, а не эти файлы.
+mobile/assets/dictionary.json linguist-generated=true -diff
+mobile/src/lib/analysis/__fixtures__/*.json linguist-generated=true -diff

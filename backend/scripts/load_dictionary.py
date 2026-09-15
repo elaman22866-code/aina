@@ -22,6 +22,7 @@ from sqlalchemy import delete, select, update  # noqa: E402
 from sqlalchemy.dialects.postgresql import insert  # noqa: E402
 
 from app.db import SessionLocal  # noqa: E402
+from app.domain.allergens import ADDITIVE_ALLERGENS  # noqa: E402
 from app.domain.normalize import normalize_text  # noqa: E402
 from app.models import (  # noqa: E402
     Additive,
@@ -75,10 +76,6 @@ DATA_SOURCES = {
 }
 
 # Добавки, которые сами являются аллергенами или содержат их по определению.
-ADDITIVE_ALLERGENS = {
-    "E1105": ["eggs"],
-    **{code: ["sulphites"] for code in ("E220", "E221", "E222", "E223", "E224", "E225", "E226", "E227", "E228")},
-}
 
 
 async def load(version: str, changelog: str | None) -> None:

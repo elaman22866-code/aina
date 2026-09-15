@@ -56,7 +56,8 @@ export type ProductCard = {
   name: string | null;
   brand: string | null;
   quantity: string | null;
-  source: 'off' | 'submission' | 'manual';
+  /** local — продукт сфотографирован и сохранён только на этом телефоне */
+  source: 'off' | 'submission' | 'manual' | 'local';
   images: Partial<Record<'front' | 'ingredients' | 'nutrition', string>>;
   classification: Classification;
   ingredients: Ingredient[];
@@ -64,6 +65,8 @@ export type ProductCard = {
   allergens: Allergens;
   dictionary_version: string;
   lookup_ms?: number;
+  /** Аллергены из разметки Open Food Facts: сохраняются отдельно, чтобы пересчёт состава их не терял */
+  source_allergens?: Allergens;
 };
 
 export type BarcodeLookup =
@@ -93,7 +96,7 @@ export type DictionaryExport = {
   version: string;
   additives: DictionaryEntry[];
   ingredients: DictionaryEntry[];
-  allergens: { code: string; name: Record<string, string> }[];
+  allergens: { code: string; name: Record<string, string>; off_tag?: string | null }[];
 };
 
 export type ScanRecord = {

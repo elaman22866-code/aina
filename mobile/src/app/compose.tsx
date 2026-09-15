@@ -9,7 +9,7 @@ export default function ComposeRoute() {
     confidence?: string;
     imageUri?: string;
     barcode?: string;
-    offline?: string;
+    limited?: string;
     elapsedMs?: string;
   }>();
   return (
@@ -19,7 +19,7 @@ export default function ComposeRoute() {
       confidence={p.confidence ? Number(p.confidence) : null}
       imageUri={p.imageUri || null}
       barcode={p.barcode || null}
-      offline={p.offline === '1'}
+      limited={p.limited === '1'}
       elapsedMs={p.elapsedMs ? Number(p.elapsedMs) : null}
     />
   );

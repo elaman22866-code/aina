@@ -100,7 +100,8 @@ class Lexicon:
         for g in grams:
             candidates |= self._gram_index.get(g, set())
         best_key, best_score = None, 0.0
-        for key in candidates:
+        # sorted: при равном сходстве выигрывает меньший ключ, независимо от порядка множества.
+        for key in sorted(candidates):
             other = self._alias_grams[key]
             score = len(grams & other) / len(grams | other)
             if score > best_score:
@@ -108,6 +109,28 @@ class Lexicon:
         if best_key is None or best_score < threshold:
             return None
         return self._by_alias[best_key], best_score
+
+    @classmethod
+    def from_export(cls, data: dict) -> "Lexicon":
+        """Словарь из JSON-выгрузки (GET /dictionary/export, mobile/assets/dictionary.json).
+
+        Порядок как в LexiconStore: сначала добавки, затем ингредиенты. Телефон строит
+        лексикон так же (mobile/src/lib/analysis/lexicon.ts).
+        """
+        lexicon = cls(version=data["version"])
+        for kind, group in ((EntryKind.ADDITIVE, "additives"), (EntryKind.INGREDIENT, "ingredients")):
+            for item in data[group]:
+                entry = DictEntry(
+                    kind=kind,
+                    id=item["id"],
+                    key=item["key"],
+                    name=item["name"],
+                    risk=Risk(item["risk"]),
+                    rationale=item["rationale"],
+                    allergens=tuple(item["allergens"]),
+                )
+                lexicon.add_entry(entry, item["aliases"])
+        return lexicon
 
     def get(self, kind: EntryKind, id_: int) -> DictEntry | None:
         return self._by_id.get((kind, id_))

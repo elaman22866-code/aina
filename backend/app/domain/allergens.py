@@ -42,6 +42,12 @@ _PATTERNS: dict[str, tuple[str, str | None]] = {
     "sulphites": (r"сульфит|диоксид\w* серы|сернист|sulphite|sulfite|sulphur dioxide|sulfur dioxide", None),
 }
 
+# Аллергены, которые словарь приписывает самой добавке, а не слову в тексте.
+ADDITIVE_ALLERGENS: dict[str, list[str]] = {
+    "E1105": ["eggs"],
+    **{code: ["sulphites"] for code in ("E220", "E221", "E222", "E223", "E224", "E225", "E226", "E227", "E228")},
+}
+
 _COMPILED = {
     code: (re.compile(include), re.compile(exclude) if exclude else None)
     for code, (include, exclude) in _PATTERNS.items()

@@ -4,7 +4,7 @@ import * as SQLite from 'expo-sqlite';
 
 import type { Lang } from '@/constants';
 
-import type { DictionaryEntry, DictionaryExport, ProductCard, ScanRecord } from './types';
+import type { DictionaryExport, ProductCard, ScanRecord } from './types';
 
 // Локальная база зашифрована SQLCipher (плагин expo-sqlite, useSQLCipher в app.json).
 // Ключ генерируется на устройстве и лежит в Keychain / Android Keystore через SecureStore.
@@ -131,22 +131,31 @@ export async function cacheCard(card: ProductCard, lang: Lang) {
 
 export async function cachedCard(by: { id?: string; barcode?: string }): Promise<ProductCard | null> {
   const db = await getDb();
+  // По штрихкоду может быть и карточка OFF, и своя сохранённая: берём самую свежую.
   const row = by.id
     ? await db.getFirstAsync<{ card_json: string }>('SELECT card_json FROM products WHERE id = ?', by.id)
-    : await db.getFirstAsync<{ card_json: string }>('SELECT card_json FROM products WHERE barcode = ?', by.barcode ?? '');
+    : await db.getFirstAsync<{ card_json: string }>(
+        'SELECT card_json FROM products WHERE barcode = ? ORDER BY cached_at DESC',
+        by.barcode ?? '',
+      );
   return row ? (JSON.parse(row.card_json) as ProductCard) : null;
 }
 
-export async function searchCached(query: string): Promise<ProductCard[]> {
+const SEARCH_SCAN_LIMIT = 5000;
+
+export async function searchCached(query: string, limit = 50): Promise<ProductCard[]> {
   const db = await getDb();
-  const like = `%${query.toLowerCase().replace(/[%_]/g, '')}%`;
-  const rows = await db.getAllAsync<{ card_json: string }>(
-    `SELECT card_json FROM products WHERE lower(name) LIKE ? OR lower(brand) LIKE ? OR barcode LIKE ? LIMIT 50`,
-    like,
-    like,
-    like,
+  // lower() в SQLite не знает кириллицу, поэтому фильтруем в JS: сохранённых карточек немного.
+  const rows = await db.getAllAsync<{ barcode: string | null; name: string | null; brand: string | null; card_json: string }>(
+    'SELECT barcode, name, brand, card_json FROM products ORDER BY cached_at DESC LIMIT ?',
+    SEARCH_SCAN_LIMIT,
   );
-  return rows.map((r) => JSON.parse(r.card_json) as ProductCard);
+  const needle = query.toLocaleLowerCase().replaceAll('ё', 'е');
+  const matches = (value: string | null) => !!value && value.toLocaleLowerCase().replaceAll('ё', 'е').includes(needle);
+  return rows
+    .filter((r) => matches(r.name) || matches(r.brand) || matches(r.barcode))
+    .slice(0, limit)
+    .map((r) => JSON.parse(r.card_json) as ProductCard);
 }
 
 // ---------- офлайн-словарь ----------
@@ -187,23 +196,6 @@ export async function replaceDictionary(data: DictionaryExport, etag: string) {
       String(data.additives.length + data.ingredients.length),
     );
   });
-}
-
-export async function additiveByCode(code: string): Promise<DictionaryEntry | null> {
-  const db = await getDb();
-  const exact = await db.getFirstAsync<{ entry_json: string }>(
-    "SELECT entry_json FROM dictionary WHERE kind = 'additive' AND key = ?",
-    code.toUpperCase(),
-  );
-  const row =
-    exact ??
-    (code.includes('(')
-      ? await db.getFirstAsync<{ entry_json: string }>(
-          "SELECT entry_json FROM dictionary WHERE kind = 'additive' AND key = ?",
-          code.split('(')[0].toUpperCase(),
-        )
-      : null);
-  return row ? (JSON.parse(row.entry_json) as DictionaryEntry) : null;
 }
 
 export async function wipeLocalData() {
