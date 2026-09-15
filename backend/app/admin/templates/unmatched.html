@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Нераспознанные токены{% endblock %}
+{% block content %}
+<h1>Нераспознанные токены</h1>
+<p class="muted">Ингредиенты, которые не нашлись в словаре, по частоте. Добавленный синоним сразу работает для новых сканов; сохранённые продукты пересчитаются после публикации новой версии словаря (<code>scripts/publish_dictionary.py</code>).</p>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="/admin/aliases" class="panel" style="grid-template-columns:2fr 1fr 110px auto;align-items:end;margin-bottom:16px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="alias">Синоним<input id="alias" name="alias" type="text" required placeholder="глутамат натрия 1-замещенный"></label>
+  <label for="target">Е-код или slug<input id="target" name="target" type="text" required placeholder="E621 или palm-oil"></label>
+  <label for="alias-lang">Язык<select id="alias-lang" name="lang"><option>ru</option><option>kk</option><option>en</option></select></label>
+  <button type="submit">Добавить</button>
+</form>
+<table>
+  <thead><tr><th>Токен</th><th>Вхождений</th><th>Продуктов</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td>{{ row.normalized_token }}</td><td class="mono">{{ row.occurrences }}</td><td class="mono">{{ row.products }}</td></tr>
+  {% else %}
+    <tr><td colspan="3" class="muted">Пока пусто.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

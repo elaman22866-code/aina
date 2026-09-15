@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Модерация{% endblock %} · Состав</title>
+  <style>
+    :root { --ink:#14201c; --muted:#5a6862; --line:#d6dfdb; --ground:#f3f6f5; --surface:#fff;
+            --accent:#1c5a84; --red:#bf3328; --amber:#b07a00; --green:#2c7f4e; --grey:#6f7a76; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--ground); }
+    header { display:flex; gap:24px; align-items:center; padding:12px 24px; background:var(--ink); color:#fff; flex-wrap:wrap; }
+    header a { color:#fff; text-decoration:none; opacity:.8; } header a:hover { opacity:1; }
+    header strong { font-size:17px; margin-right:12px; }
+    header form { margin-left:auto; }
+    main { max-width:1200px; margin:0 auto; padding:24px; }
+    h1 { font-size:26px; margin:0 0 16px; }
+    table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); }
+    th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+    code, .mono { font-family: Consolas, "IBM Plex Mono", monospace; font-size:13px; }
+    .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; color:#fff; background:var(--grey); }
+    .chip.red { background:var(--red); } .chip.yellow { background:var(--amber); } .chip.green { background:var(--green); }
+    .muted { color:var(--muted); }
+    button, .btn { font:inherit; padding:7px 14px; border:1px solid var(--ink); background:var(--surface); cursor:pointer; }
+    button.primary { background:var(--green); border-color:var(--green); color:#fff; }
+    button.danger { background:var(--red); border-color:var(--red); color:#fff; }
+    input[type=text], input[type=email], input[type=password], textarea, select {
+      font:inherit; width:100%; padding:7px 9px; border:1px solid var(--line); background:var(--surface); }
+    textarea { min-height:180px; font-family: Consolas, monospace; font-size:13px; }
+    label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+    .error { background:#fbe9e7; border:1px solid var(--red); padding:8px 12px; margin-bottom:16px; }
+    .grid2 { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:24px; }
+    .panel { background:var(--surface); border:1px solid var(--line); padding:16px; display:grid; gap:12px; }
+    @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Состав · модерация</strong>
+    {% if staff %}
+      <a href="/admin/submissions">Очередь заявок</a>
+      <a href="/admin/additives/review">Спорные добавки</a>
+      <a href="/admin/unmatched">Нераспознанные токены</a>
+      <form method="post" action="/admin/logout"><button type="submit">Выйти ({{ staff.email }})</button></form>
+    {% endif %}
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

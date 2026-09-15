@@ -1,0 +1,17 @@
+[
+  {"code": "gluten", "off_tag": "en:gluten", "name": {"ru": "Глютен", "kk": "Глютен", "en": "Gluten"}},
+  {"code": "milk", "off_tag": "en:milk", "name": {"ru": "Молоко", "kk": "Сүт", "en": "Milk"}},
+  {"code": "lactose", "off_tag": null, "name": {"ru": "Лактоза", "kk": "Лактоза", "en": "Lactose"}},
+  {"code": "eggs", "off_tag": "en:eggs", "name": {"ru": "Яйца", "kk": "Жұмыртқа", "en": "Eggs"}},
+  {"code": "peanuts", "off_tag": "en:peanuts", "name": {"ru": "Арахис", "kk": "Жержаңғақ", "en": "Peanuts"}},
+  {"code": "tree_nuts", "off_tag": "en:nuts", "name": {"ru": "Орехи", "kk": "Жаңғақтар", "en": "Tree nuts"}},
+  {"code": "soy", "off_tag": "en:soybeans", "name": {"ru": "Соя", "kk": "Соя", "en": "Soy"}},
+  {"code": "sesame", "off_tag": "en:sesame-seeds", "name": {"ru": "Кунжут", "kk": "Күнжіт", "en": "Sesame"}},
+  {"code": "fish", "off_tag": "en:fish", "name": {"ru": "Рыба", "kk": "Балық", "en": "Fish"}},
+  {"code": "crustaceans", "off_tag": "en:crustaceans", "name": {"ru": "Ракообразные", "kk": "Шаянтәрізділер", "en": "Crustaceans"}},
+  {"code": "molluscs", "off_tag": "en:molluscs", "name": {"ru": "Моллюски", "kk": "Моллюскалар", "en": "Molluscs"}},
+  {"code": "celery", "off_tag": "en:celery", "name": {"ru": "Сельдерей", "kk": "Балдыркөк", "en": "Celery"}},
+  {"code": "mustard", "off_tag": "en:mustard", "name": {"ru": "Горчица", "kk": "Қыша", "en": "Mustard"}},
+  {"code": "lupin", "off_tag": "en:lupin", "name": {"ru": "Люпин", "kk": "Люпин", "en": "Lupin"}},
+  {"code": "sulphites", "off_tag": "en:sulphur-dioxide-and-sulphites", "name": {"ru": "Сульфиты", "kk": "Сульфиттер", "en": "Sulphites"}}
+]

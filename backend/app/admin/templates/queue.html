@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Очередь заявок{% endblock %}
+{% block content %}
+<h1>Очередь заявок <span class="muted">({{ submissions|length }})</span></h1>
+{% if request.query_params.get("approved") %}
+  <p>Заявка одобрена, продукт добавлен в базу.</p>
+{% endif %}
+{% if submissions %}
+<table>
+  <thead>
+    <tr><th>Создана</th><th>Штрихкод</th><th>Название</th><th>Предварительная оценка</th><th>OCR</th><th>Статус</th></tr>
+  </thead>
+  <tbody>
+  {% for s in submissions %}
+    {% set c = s.parsed_preview.get("classification", {}) %}
+    <tr>
+      <td class="mono">{{ s.created_at.strftime("%d.%m %H:%M") }}</td>
+      <td class="mono">{{ s.barcode or "—" }}{% if s.existing_product_id %}<br><span class="muted">исправление</span>{% endif %}</td>
+      <td><a href="/admin/submissions/{{ s.id }}">{{ s.proposed_name or "без названия" }}</a><br><span class="muted">{{ s.proposed_brand or "" }}</span></td>
+      <td><span class="chip {{ c.get('overall', 'unknown') }}">{{ c.get("overall", "unknown") }}</span>
+          {{ c.get("score") if c.get("score") is not none else "" }}
+          <span class="muted">покрытие {{ ((c.get("coverage") or 0) * 100)|round|int }}%</span></td>
+      <td class="mono">{{ s.ocr_engine }}{% if s.ocr_confidence %} · {{ (s.ocr_confidence * 100)|round|int }}%{% endif %}</td>
+      <td>{{ s.status }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">Новых заявок нет.</p>
+{% endif %}
+{% endblock %}

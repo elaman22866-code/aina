@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Спорные добавки{% endblock %}
+{% block content %}
+<h1>Спорные добавки <span class="muted">({{ additives|length }})</span></h1>
+<p class="muted">Добавки, где источники расходятся, или все красные после автоматической классификации. Проверьте перед релизом.</p>
+{% if additives %}
+<table>
+  <thead><tr><th>Код</th><th>Название</th><th>Авто-оценка и расхождения</th><th>Факты источников</th><th>Решение</th></tr></thead>
+  <tbody>
+  {% for a in additives %}
+    <tr>
+      <td class="mono"><b>{{ a.code }}</b></td>
+      <td>{{ a.name.get("ru") or a.name.get("en") }}<br><span class="muted">{{ a.functional_classes|join(", ") }}</span></td>
+      <td><span class="chip {{ a.risk }}">{{ a.risk }}</span><br>{{ a.conflict_notes or "" }}
+        {% if a.rationale.get("ru") %}<br><span class="muted">{{ a.rationale.get("ru") }}</span>{% endif %}</td>
+      <td class="mono" style="font-size:12px">
+        {% for source, fact, value in facts.get(a.id, []) %}{{ source }} · {{ fact }}: {{ value }}<br>{% endfor %}
+      </td>
+      <td>
+        <form method="post" action="/admin/additives/{{ a.id }}/review" style="display:grid;gap:6px;min-width:220px">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <select name="risk" aria-label="Уровень риска {{ a.code }}">
+            {% for r in risks %}<option value="{{ r }}" {% if r == a.risk %}selected{% endif %}>{{ r }}</option>{% endfor %}
+          </select>
+          <input type="text" name="rationale_ru" aria-label="Обоснование {{ a.code }}" placeholder="Обоснование (необязательно)">
+          <button type="submit">Подтвердить</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">Все спорные добавки проверены.</p>
+{% endif %}
+{% endblock %}

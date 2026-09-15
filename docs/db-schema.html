@@ -1,0 +1,728 @@
+<title>Схема БД сканера Е-добавок</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  :root {
+    --ground: #F3F6F5;
+    --surface: #FFFFFF;
+    --ink: #13201B;
+    --muted: #586761;
+    --line: #D5DEDA;
+    --line-strong: #B9C6C1;
+    --accent: #1C5A84;
+    --accent-soft: #E2EDF4;
+    --red: #BF3328;
+    --amber: #B07A00;
+    --green: #2C7F4E;
+    --grey: #6F7A76;
+    --chip-ink: #FFFFFF;
+    --display: "Fira Sans Extra Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0D1311; --surface: #141C19; --ink: #E1E9E5; --muted: #93A19B;
+      --line: #25312C; --line-strong: #394842; --accent: #7AB4DC; --accent-soft: #172833;
+      --red: #E36A5E; --amber: #E0B03A; --green: #5DBA83; --grey: #8C9792; --chip-ink: #0D1311;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0D1311; --surface: #141C19; --ink: #E1E9E5; --muted: #93A19B;
+    --line: #25312C; --line-strong: #394842; --accent: #7AB4DC; --accent-soft: #172833;
+    --red: #E36A5E; --amber: #E0B03A; --green: #5DBA83; --grey: #8C9792; --chip-ink: #0D1311;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--ground); color: var(--ink);
+    font: 400 15px/1.6 var(--body);
+    padding: 0 20px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding-block: 40px 72px; display: grid; gap: 56px; }
+
+  h1, h2, h3 { font-family: var(--display); font-weight: 700; text-wrap: balance; margin: 0; letter-spacing: .005em; }
+  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.02; }
+  h2 { font-size: 30px; line-height: 1.1; }
+  h3 { font-size: 21px; line-height: 1.15; font-weight: 600; }
+  p { margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: .9em; }
+  .eyebrow { font: 500 12px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .lede { max-width: 66ch; color: var(--muted); font-size: 16.5px; }
+
+  /* header */
+  header { display: grid; gap: 18px; border-bottom: 3px solid var(--ink); padding-bottom: 28px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 6px; }
+  .legend-label { font: 500 12px var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .risk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .dot.red { background: var(--red); } .dot.yellow { background: var(--amber); }
+  .dot.green { background: var(--green); } .dot.unknown { background: transparent; border: 2px dashed var(--grey); }
+
+  /* counts strip */
+  .domains { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); background: var(--surface); }
+  .domains a { padding: 16px 18px; color: inherit; text-decoration: none; display: grid; gap: 2px; border-right: 1px solid var(--line); }
+  .domains a:last-child { border-right: 0; }
+  .domains a:hover, .domains a:focus-visible { background: var(--accent-soft); outline: none; }
+  .domains strong { font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .domains span { font-size: 13.5px; color: var(--muted); }
+
+  /* diagram */
+  .section-head { display: grid; gap: 8px; margin-bottom: 20px; }
+  .diagram { background: var(--surface); border: 1px solid var(--line); overflow-x: auto; padding: 20px; }
+  .diagram pre.mermaid { margin: 0; min-width: 980px; font-family: var(--body); }
+
+  /* flow */
+  .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; border-top: 1px solid var(--line); }
+  .flow li { counter-increment: step; display: grid; grid-template-columns: 44px 1fr; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .flow li::before { content: counter(step); font: 700 24px/1 var(--display); color: var(--accent); padding-top: 2px; }
+  .flow b { font-weight: 600; }
+
+  /* domain blocks */
+  .domain { display: grid; grid-template-columns: 260px 1fr; gap: 32px; align-items: start; }
+  .domain-rail { position: sticky; top: 20px; display: grid; gap: 10px; }
+  .domain-rail p { color: var(--muted); font-size: 14.5px; }
+  .tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .tbl { background: var(--surface); border: 1px solid var(--line); display: grid; }
+  .tbl.wide { grid-column: 1 / -1; }
+  .tbl-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--line-strong); display: grid; gap: 3px; }
+  .tbl-name { font: 500 15px var(--mono); }
+  .tbl-sub { font-size: 13.5px; color: var(--muted); }
+  .cols { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  td { padding: 7px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.c { font-family: var(--mono); font-size: 13px; white-space: nowrap; width: 1%; }
+  td.t { font-family: var(--mono); font-size: 12.5px; color: var(--muted); white-space: nowrap; width: 1%; }
+  td.n { color: var(--ink); }
+  td.n em { color: var(--muted); font-style: normal; }
+  .k { display: inline-block; font: 500 10px/1 var(--mono); letter-spacing: .04em; padding: 3px 4px 2px; margin-left: 6px; vertical-align: 1px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .k.pk { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .k.fk { color: var(--accent); border-color: var(--accent); }
+  .tbl-foot { padding: 10px 16px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); background: var(--accent-soft); }
+  .tbl-foot b { color: var(--ink); font-weight: 600; }
+
+  /* decisions */
+  .decisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+  .decision { padding: 18px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  .decision h3 { font-size: 19px; }
+  .decision p { color: var(--muted); font-size: 14.5px; max-width: 60ch; }
+
+  /* questions */
+  .questions { background: var(--surface); border: 2px solid var(--ink); padding: 24px 26px; display: grid; gap: 18px; }
+  .q { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .q:first-of-type { border-top: 0; padding-top: 0; }
+  .q h3 { font-size: 20px; }
+  .q p { color: var(--muted); font-size: 14.5px; max-width: 72ch; }
+  .rec { color: var(--ink); font-weight: 500; }
+
+  @media (max-width: 860px) {
+    .domain { grid-template-columns: 1fr; gap: 16px; }
+    .domain-rail { position: static; }
+    .tables, .decisions { grid-template-columns: 1fr; }
+    .domains { grid-template-columns: repeat(2, 1fr); }
+    .domains a:nth-child(2) { border-right: 0; }
+    .domains a:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  }
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Схема согласована · реализована в миграции 0001</div>
+  <h1>Схема базы данных сканера состава</h1>
+  <p class="lede">PostgreSQL, 20 таблиц в четырёх доменах. Главный принцип: сырой текст с упаковки, разобранный список ингредиентов и итоговая оценка хранятся раздельно — при обновлении базы добавок всё пересчитывается на сервере, без повторных сканов.</p>
+  <div class="legend" aria-label="Уровни риска">
+    <span class="legend-label">enum risk_level</span>
+    <span class="risk"><span class="dot green"></span><code>green</code></span>
+    <span class="risk"><span class="dot yellow"></span><code>yellow</code></span>
+    <span class="risk"><span class="dot red"></span><code>red</code></span>
+    <span class="risk"><span class="dot unknown"></span><code>unknown</code> — не распознано, это не «зелёный»</span>
+  </div>
+</header>
+
+<nav class="domains" aria-label="Домены">
+  <a href="#dict"><strong>9</strong><span>Словарь добавок и ингредиентов</span></a>
+  <a href="#products"><strong>6</strong><span>Продукты и составы</span></a>
+  <a href="#users"><strong>2</strong><span>Пользователи и история</span></a>
+  <a href="#moderation"><strong>3</strong><span>Модерация</span></a>
+</nav>
+
+<section>
+  <div class="section-head">
+    <div class="eyebrow">ER-диаграмма</div>
+    <h2>Связи между таблицами</h2>
+    <p class="lede">На диаграмме — ключи и определяющие поля. Полный список колонок — ниже по доменам.</p>
+  </div>
+  <div class="diagram">
+<pre class="mermaid">
+erDiagram
+  dictionary_versions ||--o{ additives : "версия"
+  dictionary_versions ||--o{ ingredients : "версия"
+  dictionary_versions ||--o{ product_classifications : "посчитано по"
+  data_sources ||--o{ additive_source_facts : "источник"
+  data_sources ||--o{ additive_regulations : "источник"
+  additives ||--o{ additive_source_facts : "факты"
+  additives ||--o{ additive_regulations : "статус по странам"
+  additives |o--o{ ingredient_aliases : "синоним"
+  ingredients |o--o{ ingredient_aliases : "синоним"
+  ingredients |o--o{ ingredients : "родитель"
+  allergens ||--o{ ingredient_allergens : "аллерген"
+  additives |o--o{ ingredient_allergens : "содержит"
+  ingredients |o--o{ ingredient_allergens : "содержит"
+  products ||--o{ product_images : "фото"
+  products ||--o{ product_ingredient_texts : "сырой текст"
+  product_ingredient_texts ||--o{ product_ingredients : "разбор"
+  product_ingredients |o--o{ product_ingredients : "вложенный"
+  additives |o--o{ product_ingredients : "совпадение"
+  ingredients |o--o{ product_ingredients : "совпадение"
+  products ||--o| product_classifications : "оценка"
+  products ||--o{ product_allergens : "аллергены"
+  allergens ||--o{ product_allergens : "аллерген"
+  users ||--o{ scan_history : "сканы"
+  products |o--o{ scan_history : "продукт"
+  users |o--o{ product_submissions : "отправил"
+  product_submissions |o--o{ scan_history : "скан до модерации"
+  product_submissions |o--o| products : "создал"
+  product_submissions |o--o{ product_ingredient_texts : "источник текста"
+  product_submissions ||--o{ moderation_actions : "аудит"
+  staff_users ||--o{ moderation_actions : "модератор"
+
+  dictionary_versions {
+    int id PK
+    text version UK
+    enum status "draft, current, archived"
+  }
+  data_sources {
+    int id PK
+    text code UK "off, efsa, iarc, tr_ts_029"
+  }
+  additives {
+    int id PK
+    text code UK "E150d"
+    int code_num "150"
+    jsonb name "ru kk en"
+    enum risk "risk_level"
+    text iarc_group
+    enum review_status "auto, needs_review, approved"
+    int version_id FK
+  }
+  additive_source_facts {
+    bigint id PK
+    int additive_id FK
+    int source_id FK
+    text fact
+    jsonb value
+  }
+  additive_regulations {
+    int additive_id PK, FK
+    text jurisdiction PK "KZ EAEU EU US"
+    enum status "allowed, restricted, warning_label, banned"
+    int source_id FK
+  }
+  ingredients {
+    int id PK
+    text slug UK "palm-oil"
+    int parent_id FK
+    jsonb name
+    enum risk "risk_level"
+    int version_id FK
+  }
+  ingredient_aliases {
+    int id PK
+    text alias "normalized"
+    text lang
+    int additive_id FK
+    int ingredient_id FK
+  }
+  allergens {
+    int id PK
+    text code UK "gluten, milk, nuts"
+    jsonb name
+  }
+  ingredient_allergens {
+    int allergen_id FK
+    int additive_id FK
+    int ingredient_id FK
+  }
+  products {
+    uuid id PK
+    text barcode UK "GTIN"
+    jsonb name
+    text brand
+    enum source "off, submission, manual"
+    enum status "active, hidden, merged"
+  }
+  product_images {
+    uuid id PK
+    uuid product_id FK
+    enum kind "front, ingredients"
+  }
+  product_ingredient_texts {
+    uuid id PK
+    uuid product_id FK
+    text raw_text "as printed"
+    enum origin "off, ocr_mlkit, ocr_gcv, moderator"
+    uuid submission_id FK
+    int parser_version
+  }
+  product_ingredients {
+    bigint id PK
+    uuid text_id FK
+    bigint parent_id FK
+    text raw_token
+    text normalized_token
+    int additive_id FK
+    int ingredient_id FK
+  }
+  product_allergens {
+    uuid product_id PK, FK
+    int allergen_id PK, FK
+    enum presence PK "contains, may_contain"
+  }
+  product_classifications {
+    uuid product_id PK, FK
+    int version_id FK
+    smallint score "0-100"
+    enum overall "risk_level"
+  }
+  users {
+    uuid id PK
+    enum auth "device, phone, email"
+    enum locale "ru, kk, en"
+  }
+  scan_history {
+    uuid id PK "client generated"
+    uuid user_id FK
+    uuid product_id FK
+    uuid submission_id FK
+    enum mode "barcode, ocr"
+    smallint score_seen
+  }
+  product_submissions {
+    uuid id PK
+    uuid user_id FK
+    text barcode
+    text ocr_text
+    enum status "pending ... approved"
+    uuid resulting_product_id FK
+  }
+  moderation_actions {
+    bigint id PK
+    uuid submission_id FK
+    int staff_id FK
+    enum action
+  }
+  staff_users {
+    int id PK
+    text email UK
+    enum role "moderator, admin"
+  }
+</pre>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <div class="eyebrow">Основной сценарий</div>
+    <h2>Путь одного скана через таблицы</h2>
+  </div>
+  <ol class="flow">
+    <li><p><b>Штрихкод найден у нас.</b> <code>products.barcode</code> → <code>product_classifications</code> (готовый скор) + <code>product_ingredients</code> ⨝ <code>additives</code>/<code>ingredients</code> (цвет каждого компонента). Пишем строку в <code>scan_history</code>.</p></li>
+    <li><p><b>Нет у нас, есть в Open Food Facts.</b> Создаём <code>products</code> (<code>source=off</code>) и <code>product_ingredient_texts</code> (<code>origin=off</code>), парсим в <code>product_ingredients</code>, считаем <code>product_classifications</code>. Модерация не нужна.</p></li>
+    <li><p><b>Нет нигде — OCR состава.</b> Запись в <code>product_submissions</code> (<code>pending</code>) с сырым текстом и <code>parsed_preview</code>. Пользователь сразу видит предварительную оценку, в общую базу она пока не попадает. <code>scan_history.submission_id</code> ссылается на заявку.</p></li>
+    <li><p><b>Модератор одобряет.</b> <code>moderation_actions</code> фиксирует правки → создаётся <code>products</code> (<code>source=submission</code>) и текст с <code>origin=moderator</code>. Все сканы этой заявки получают <code>product_id</code> — у пользователей в истории появляется полноценная карточка.</p></li>
+    <li><p><b>Обновилась база добавок.</b> Новая <code>dictionary_versions</code> → фоновая задача заново разбирает <code>raw_text</code> и пересчитывает <code>product_classifications</code>, где <code>version_id</code> или <code>parser_version</code> устарели.</p></li>
+  </ol>
+</section>
+
+<!-- ============ DICTIONARY ============ -->
+<section class="domain" id="dict">
+  <div class="domain-rail">
+    <div class="eyebrow">Домен 1 · 9 таблиц</div>
+    <h2>Словарь добавок и ингредиентов</h2>
+    <p>Единственный источник истины для цвета. Меняется версиями; сырые факты из OFF, EFSA, IARC и ТР ТС 029/2012 хранятся отдельно от итоговой классификации, поэтому расхождения источников видны запросом.</p>
+  </div>
+  <div class="tables">
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">dictionary_versions</span><span class="tbl-sub">Версии словаря; к ним привязан каждый расчёт</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">version<span class="k">UK</span></td><td class="t">text</td><td class="n"><em>2026.09.1</em></td></tr>
+        <tr><td class="c">status</td><td class="t">enum</td><td class="n">draft · current · archived</td></tr>
+        <tr><td class="c">published_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+        <tr><td class="c">changelog</td><td class="t">text</td><td class="n">Что изменилось в оценках</td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">data_sources</span><span class="tbl-sub">Откуда взят каждый факт</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">code<span class="k">UK</span></td><td class="t">text</td><td class="n"><em>off_additives, efsa_openfoodtox, iarc, tr_ts_029_2012</em></td></tr>
+        <tr><td class="c">url</td><td class="t">text</td><td class="n"></td></tr>
+        <tr><td class="c">license</td><td class="t">text</td><td class="n">ODbL у OFF — важно для атрибуции</td></tr>
+        <tr><td class="c">retrieved_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl wide">
+      <div class="tbl-head"><span class="tbl-name">additives</span><span class="tbl-sub">E100–E1999, итоговая классификация</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">code<span class="k">UK</span></td><td class="t">text</td><td class="n">Каноническая латинская форма: <em>E150d, E160a(ii)</em>. Кириллическая «Е» из OCR нормализуется до записи</td></tr>
+        <tr><td class="c">code_num</td><td class="t">int</td><td class="n">Числовая часть для сортировки и диапазонов (<em>150</em>)</td></tr>
+        <tr><td class="c">name</td><td class="t">jsonb</td><td class="n"><em>{"ru": "…", "kk": "…", "en": "…"}</em>, CHECK на наличие <code>ru</code></td></tr>
+        <tr><td class="c">functional_classes</td><td class="t">text[]</td><td class="n">Одна добавка — несколько функций: E330 и регулятор кислотности, и антиоксидант</td></tr>
+        <tr><td class="c">risk</td><td class="t">risk_level</td><td class="n"></td></tr>
+        <tr><td class="c">rationale</td><td class="t">jsonb</td><td class="n">Краткое обоснование на ru/kk/en, 1–2 предложения для карточки</td></tr>
+        <tr><td class="c">iarc_group</td><td class="t">text</td><td class="n"><em>1 · 2A · 2B · 3</em> или null</td></tr>
+        <tr><td class="c">efsa_adi_mg_kg</td><td class="t">numeric</td><td class="n">Допустимое суточное потребление, мг/кг массы тела</td></tr>
+        <tr><td class="c">review_status</td><td class="t">enum</td><td class="n">auto · needs_review · approved</td></tr>
+        <tr><td class="c">conflict_notes</td><td class="t">text</td><td class="n">В чём расходятся источники</td></tr>
+        <tr><td class="c">version_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n">Версия последней правки</td></tr>
+      </table></div>
+      <div class="tbl-foot"><b>needs_review</b> — это и есть ваш список на ручную проверку перед релизом: <code>WHERE review_status = 'needs_review'</code>.</div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">additive_source_facts</span><span class="tbl-sub">Сырые данные источников «как есть»</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">bigserial</td><td class="n"></td></tr>
+        <tr><td class="c">additive_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">source_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">fact</td><td class="t">text</td><td class="n"><em>risk, iarc, adi, efsa_status</em></td></tr>
+        <tr><td class="c">value</td><td class="t">jsonb</td><td class="n"></td></tr>
+        <tr><td class="c">retrieved_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+      </table></div>
+      <div class="tbl-foot">Разные <code>value</code> по одному <code>fact</code> → автоматически <b>needs_review</b>.</div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">additive_regulations</span><span class="tbl-sub">Разрешения и запреты по юрисдикциям</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">additive_id<span class="k pk">PK</span><span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">jurisdiction<span class="k pk">PK</span></td><td class="t">text</td><td class="n"><em>KZ, EAEU, EU, US</em></td></tr>
+        <tr><td class="c">status</td><td class="t">enum</td><td class="n">allowed · restricted · warning_label · banned</td></tr>
+        <tr><td class="c">note</td><td class="t">jsonb</td><td class="n">Условия ограничения, ru/kk/en</td></tr>
+        <tr><td class="c">source_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+      </table></div>
+      <div class="tbl-foot">Для Казахстана действует <b>ТР ТС 029/2012</b> ЕАЭС — поэтому EAEU отдельная юрисдикция.</div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">ingredients</span><span class="tbl-sub">Не-Е компоненты: сахар, пальмовое масло, соль</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">slug<span class="k">UK</span></td><td class="t">text</td><td class="n"><em>palm-oil</em></td></tr>
+        <tr><td class="c">off_taxonomy_id<span class="k">UK</span></td><td class="t">text</td><td class="n"><em>en:palm-oil</em> — связь с таксономией OFF</td></tr>
+        <tr><td class="c">parent_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n">Иерархия: palm-oil → vegetable-oil</td></tr>
+        <tr><td class="c">name</td><td class="t">jsonb</td><td class="n"></td></tr>
+        <tr><td class="c">risk</td><td class="t">risk_level</td><td class="n"></td></tr>
+        <tr><td class="c">rationale</td><td class="t">jsonb</td><td class="n"></td></tr>
+        <tr><td class="c">version_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">ingredient_aliases</span><span class="tbl-sub">Лексикон для сопоставления токенов</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">alias</td><td class="t">text</td><td class="n">Нормализовано: <em>глутамат натрия</em> → E621</td></tr>
+        <tr><td class="c">lang</td><td class="t">text</td><td class="n">ru · kk · en; UK (alias, lang)</td></tr>
+        <tr><td class="c">additive_id<span class="k fk">FK</span></td><td class="t">int null</td><td class="n" rowspan="2">CHECK: заполнено ровно одно из двух</td></tr>
+        <tr><td class="c">ingredient_id<span class="k fk">FK</span></td><td class="t">int null</td></tr>
+        <tr><td class="c">source</td><td class="t">enum</td><td class="n">off · manual · moderator</td></tr>
+      </table></div>
+      <div class="tbl-foot">GIN-индекс <b>pg_trgm</b> — нечёткий поиск по токенам с ошибками OCR.</div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">allergens</span><span class="tbl-sub">14 аллергенов ЕС + лактоза</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">code<span class="k">UK</span></td><td class="t">text</td><td class="n"><em>gluten, milk, lactose, eggs, peanuts, tree_nuts, soy, sesame, fish…</em></td></tr>
+        <tr><td class="c">name</td><td class="t">jsonb</td><td class="n"></td></tr>
+        <tr><td class="c">off_tag</td><td class="t">text</td><td class="n"><em>en:gluten</em></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">ingredient_allergens</span><span class="tbl-sub">Какие компоненты несут аллерген</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">allergen_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">additive_id<span class="k fk">FK</span></td><td class="t">int null</td><td class="n">E1105 лизоцим → eggs</td></tr>
+        <tr><td class="c">ingredient_id<span class="k fk">FK</span></td><td class="t">int null</td><td class="n">пшеничная мука → gluten</td></tr>
+      </table></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ============ PRODUCTS ============ -->
+<section class="domain" id="products">
+  <div class="domain-rail">
+    <div class="eyebrow">Домен 2 · 6 таблиц</div>
+    <h2>Продукты и составы</h2>
+    <p>Три слоя: сырой текст → разобранные токены → закэшированная оценка. Цвет отдельного ингредиента не хранится — он берётся из словаря при чтении.</p>
+  </div>
+  <div class="tables">
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">products</span><span class="tbl-sub">Только одобренные товары</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">barcode<span class="k">UK</span></td><td class="t">text null</td><td class="n">GTIN, дополнен нулями до 13 цифр</td></tr>
+        <tr><td class="c">name</td><td class="t">jsonb</td><td class="n">ru/kk/en; trigram-индекс для поиска</td></tr>
+        <tr><td class="c">brand</td><td class="t">text</td><td class="n"></td></tr>
+        <tr><td class="c">quantity</td><td class="t">text</td><td class="n"><em>450 г</em></td></tr>
+        <tr><td class="c">countries</td><td class="t">text[]</td><td class="n">Где продаётся: <em>KZ, RU</em></td></tr>
+        <tr><td class="c">source</td><td class="t">enum</td><td class="n">off · submission · manual</td></tr>
+        <tr><td class="c">status</td><td class="t">enum</td><td class="n">active · hidden · merged</td></tr>
+        <tr><td class="c">merged_into_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n">Дубликаты не удаляются, а сливаются</td></tr>
+        <tr><td class="c">off_synced_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">product_ingredient_texts</span><span class="tbl-sub">Сырой текст состава с упаковки</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">product_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">lang</td><td class="t">text</td><td class="n">ru · kk · en · und</td></tr>
+        <tr><td class="c">raw_text</td><td class="t">text</td><td class="n">Как напечатано, никогда не перезаписывается</td></tr>
+        <tr><td class="c">origin</td><td class="t">enum</td><td class="n">off · ocr_mlkit · ocr_gcv · moderator</td></tr>
+        <tr><td class="c">ocr_confidence</td><td class="t">real</td><td class="n"></td></tr>
+        <tr><td class="c">image_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n">Фото, с которого распознано</td></tr>
+        <tr><td class="c">submission_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">is_primary</td><td class="t">bool</td><td class="n">Частичный UK: один основной на продукт</td></tr>
+        <tr><td class="c">parser_version</td><td class="t">int</td><td class="n">Какой версией парсера разобран</td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl wide">
+      <div class="tbl-head"><span class="tbl-name">product_ingredients</span><span class="tbl-sub">Нормализованный список: результат парсинга одного текста</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">bigserial</td><td class="n"></td></tr>
+        <tr><td class="c">text_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n">ON DELETE CASCADE — повторный разбор заменяет строки целиком</td></tr>
+        <tr><td class="c">parent_id<span class="k fk">FK</span></td><td class="t">bigint</td><td class="n">Составные: <em>глазурь (сахар, какао-масло, эмульгатор: лецитин соевый)</em></td></tr>
+        <tr><td class="c">position</td><td class="t">smallint</td><td class="n">Порядок важен: ингредиенты перечислены по убыванию доли</td></tr>
+        <tr><td class="c">raw_token</td><td class="t">text</td><td class="n"><em>эмульгатор: лецитин соевый</em></td></tr>
+        <tr><td class="c">normalized_token</td><td class="t">text</td><td class="n"><em>лецитин соевый</em> — ключ для пересопоставления без парсинга</td></tr>
+        <tr><td class="c">function_label</td><td class="t">text</td><td class="n"><em>эмульгатор</em> — функциональный класс перед двоеточием</td></tr>
+        <tr><td class="c">percent</td><td class="t">numeric</td><td class="n">Если указано на упаковке</td></tr>
+        <tr><td class="c">e_codes</td><td class="t">text[]</td><td class="n">Все Е-коды, найденные в токене</td></tr>
+        <tr><td class="c">additive_id<span class="k fk">FK</span></td><td class="t">int null</td><td class="n" rowspan="2">Максимум одно; оба null → <code>unknown</code></td></tr>
+        <tr><td class="c">ingredient_id<span class="k fk">FK</span></td><td class="t">int null</td></tr>
+        <tr><td class="c">match_method</td><td class="t">enum</td><td class="n">e_code · alias · fuzzy · none</td></tr>
+        <tr><td class="c">match_score</td><td class="t">real</td><td class="n">Для fuzzy — чтобы модератор видел сомнительные совпадения</td></tr>
+      </table></div>
+      <div class="tbl-foot">Токены с <b>match_method = none</b> группируются во view <code>unmatched_tokens</code> — готовый список пополнения словаря, отсортированный по частоте.</div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">product_classifications</span><span class="tbl-sub">Кэш итоговой оценки с меткой версии</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">product_id<span class="k pk">PK</span><span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">version_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n">Устарела → в очередь пересчёта</td></tr>
+        <tr><td class="c">parser_version</td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">score</td><td class="t">smallint</td><td class="n">0–100</td></tr>
+        <tr><td class="c">overall</td><td class="t">risk_level</td><td class="n"></td></tr>
+        <tr><td class="c">coverage</td><td class="t">real</td><td class="n">Доля распознанных компонентов; меньше 0,5 без красных → <code>unknown</code></td></tr>
+        <tr><td class="c">counts</td><td class="t">jsonb</td><td class="n"><em>{"red":2,"yellow":3,"green":9,"unknown":1}</em></td></tr>
+        <tr><td class="c">highlights</td><td class="t">jsonb</td><td class="n">Топ красных/жёлтых — для списков без JOIN</td></tr>
+        <tr><td class="c">computed_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">product_allergens</span><span class="tbl-sub">Аллергены продукта, включая «следы»</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">product_id<span class="k pk">PK</span><span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">allergen_id<span class="k pk">PK</span><span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">presence<span class="k pk">PK</span></td><td class="t">enum</td><td class="n">contains · may_contain (<em>«может содержать следы орехов»</em>)</td></tr>
+        <tr><td class="c">origin</td><td class="t">enum</td><td class="n">derived · off · moderator</td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">product_images</span><span class="tbl-sub">Фото упаковки</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">product_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">kind</td><td class="t">enum</td><td class="n">front · ingredients · nutrition</td></tr>
+        <tr><td class="c">url</td><td class="t">text</td><td class="n">Объектное хранилище, не BLOB в БД</td></tr>
+        <tr><td class="c">source</td><td class="t">enum</td><td class="n">off · user · moderator</td></tr>
+      </table></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ============ USERS ============ -->
+<section class="domain" id="users">
+  <div class="domain-rail">
+    <div class="eyebrow">Домен 3 · 2 таблицы</div>
+    <h2>Пользователи и история</h2>
+    <p>Минимум персональных данных. История живёт на устройстве в зашифрованной SQLite и синхронизируется на сервер. Профиль аллергий на сервер не отправляется.</p>
+  </div>
+  <div class="tables">
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">users</span><span class="tbl-sub">Без имён; контакт — только зашифрованный</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">auth</td><td class="t">enum</td><td class="n">device · phone · email</td></tr>
+        <tr><td class="c">contact_enc</td><td class="t">bytea null</td><td class="n">Шифрование на уровне приложения</td></tr>
+        <tr><td class="c">contact_hash<span class="k">UK</span></td><td class="t">bytea null</td><td class="n">HMAC для входа без расшифровки</td></tr>
+        <tr><td class="c">locale</td><td class="t">enum</td><td class="n">ru · kk · en</td></tr>
+        <tr><td class="c">created_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+        <tr><td class="c">deleted_at</td><td class="t">timestamptz</td><td class="n">Удаление по запросу пользователя</td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">профиль аллергий</span><span class="tbl-sub">Только на телефоне, не в PostgreSQL</span></div>
+      <div class="tbl-foot">Это данные о здоровье, поэтому они хранятся в SecureStore устройства. Сервер отдаёт <code>product_allergens</code>, а совпадения с профилем приложение считает само.</div>
+    </article>
+
+    <article class="tbl wide">
+      <div class="tbl-head"><span class="tbl-name">scan_history</span><span class="tbl-sub">Каждый скан пользователя</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">uuid</td><td class="n">Генерирует клиент — повторная офлайн-синхронизация не создаёт дублей</td></tr>
+        <tr><td class="c">user_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">product_id<span class="k fk">FK</span></td><td class="t">uuid null</td><td class="n" rowspan="2">Одно из двух; после одобрения заявки <code>product_id</code> проставляется</td></tr>
+        <tr><td class="c">submission_id<span class="k fk">FK</span></td><td class="t">uuid null</td></tr>
+        <tr><td class="c">mode</td><td class="t">enum</td><td class="n">barcode · ocr</td></tr>
+        <tr><td class="c">barcode</td><td class="t">text</td><td class="n"></td></tr>
+        <tr><td class="c">score_seen / risk_seen</td><td class="t">smallint / risk_level</td><td class="n">Снимок того, что пользователь увидел в момент скана</td></tr>
+        <tr><td class="c">recognition_ms</td><td class="t">int</td><td class="n">Время распознавания — контроль требования «до 2–3 секунд»</td></tr>
+        <tr><td class="c">scanned_at</td><td class="t">timestamptz</td><td class="n">Время устройства</td></tr>
+        <tr><td class="c">synced_at</td><td class="t">timestamptz</td><td class="n">Время сервера</td></tr>
+      </table></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ============ MODERATION ============ -->
+<section class="domain" id="moderation">
+  <div class="domain-rail">
+    <div class="eyebrow">Домен 4 · 3 таблицы</div>
+    <h2>Модерация</h2>
+    <p>Краудсорсинг казахстанских товаров. Заявки живут отдельно от <code>products</code>: непроверенные данные не попадают в общую базу.</p>
+  </div>
+  <div class="tables">
+
+    <article class="tbl wide">
+      <div class="tbl-head"><span class="tbl-name">product_submissions</span><span class="tbl-sub">Очередь модерации (moderation_queue)</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">user_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">barcode</td><td class="t">text null</td><td class="n">Индекс: несколько заявок на один штрихкод показываются модератору вместе</td></tr>
+        <tr><td class="c">existing_product_id<span class="k fk">FK</span></td><td class="t">uuid null</td><td class="n">Заявка-исправление к уже существующему товару</td></tr>
+        <tr><td class="c">proposed_name / proposed_brand</td><td class="t">text</td><td class="n"></td></tr>
+        <tr><td class="c">images</td><td class="t">jsonb</td><td class="n">URL фото лицевой стороны и состава</td></tr>
+        <tr><td class="c">ocr_text</td><td class="t">text</td><td class="n">Сырой результат OCR</td></tr>
+        <tr><td class="c">ocr_engine</td><td class="t">enum</td><td class="n">mlkit · gcv</td></tr>
+        <tr><td class="c">ocr_confidence</td><td class="t">real</td><td class="n"></td></tr>
+        <tr><td class="c">edited_text</td><td class="t">text null</td><td class="n">Если пользователь поправил распознанный текст</td></tr>
+        <tr><td class="c">parsed_preview</td><td class="t">jsonb</td><td class="n">Разбор и оценка, которые пользователь увидел сразу</td></tr>
+        <tr><td class="c">status</td><td class="t">enum</td><td class="n">pending · in_review · approved · rejected · duplicate</td></tr>
+        <tr><td class="c">claimed_by<span class="k fk">FK</span></td><td class="t">int</td><td class="n">staff_users; два модератора не берут одну заявку</td></tr>
+        <tr><td class="c">resulting_product_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">reject_reason</td><td class="t">text</td><td class="n"></td></tr>
+        <tr><td class="c">created_at / reviewed_at</td><td class="t">timestamptz</td><td class="n">Частичный индекс <code>WHERE status = 'pending'</code></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">moderation_actions</span><span class="tbl-sub">Аудит: кто и что изменил</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">bigserial</td><td class="n"></td></tr>
+        <tr><td class="c">submission_id<span class="k fk">FK</span></td><td class="t">uuid</td><td class="n"></td></tr>
+        <tr><td class="c">staff_id<span class="k fk">FK</span></td><td class="t">int</td><td class="n"></td></tr>
+        <tr><td class="c">action</td><td class="t">enum</td><td class="n">claim · edit · approve · reject · merge</td></tr>
+        <tr><td class="c">diff</td><td class="t">jsonb</td><td class="n"></td></tr>
+        <tr><td class="c">created_at</td><td class="t">timestamptz</td><td class="n"></td></tr>
+      </table></div>
+    </article>
+
+    <article class="tbl">
+      <div class="tbl-head"><span class="tbl-name">staff_users</span><span class="tbl-sub">Учётки веб-админки</span></div>
+      <div class="cols"><table>
+        <tr><td class="c">id<span class="k pk">PK</span></td><td class="t">serial</td><td class="n"></td></tr>
+        <tr><td class="c">email<span class="k">UK</span></td><td class="t">text</td><td class="n"></td></tr>
+        <tr><td class="c">password_hash</td><td class="t">text</td><td class="n">argon2</td></tr>
+        <tr><td class="c">role</td><td class="t">enum</td><td class="n">moderator · admin</td></tr>
+        <tr><td class="c">is_active</td><td class="t">bool</td><td class="n"></td></tr>
+      </table></div>
+      <div class="tbl-foot">Отдельно от <code>users</code>: у мобильных пользователей нет паролей, у сотрудников нет истории сканов.</div>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <div class="eyebrow">Почему так</div>
+    <h2>Ключевые решения</h2>
+  </div>
+  <div class="decisions">
+    <div class="decision">
+      <h3>Пересчёт без повторных сканов</h3>
+      <p>Новая версия словаря или парсера → фоновая задача заново разбирает <code>raw_text</code> всех продуктов с устаревшей меткой версии. Разбор занимает микросекунды, поэтому один путь проще и надёжнее двух. Карточка с устаревшей меткой пересчитывается и при открытии.</p>
+    </div>
+    <div class="decision">
+      <h3>Цвет ингредиента не денормализуется</h3>
+      <p>В <code>product_ingredients</code> лежит только ссылка на добавку. Если E171 станет красной, карточки поменяются сразу; кэшируется лишь итог продукта, с меткой версии.</p>
+    </div>
+    <div class="decision">
+      <h3><code>unknown</code> — отдельный уровень</h3>
+      <p>Нераспознанный токен нельзя показывать зелёным: ошибка OCR в «Е102» дала бы ложное «безопасно». Карточка честно показывает «не удалось определить».</p>
+    </div>
+    <div class="decision">
+      <h3>Переводы в jsonb</h3>
+      <p>Английский добавляется на втором этапе без миграции схемы. CHECK на <code>ru</code> гарантирует базовое заполнение; пропуски <code>kk</code> находятся одним запросом.</p>
+    </div>
+    <div class="decision">
+      <h3>Снимок оценки в истории</h3>
+      <p>Если оценка продукта изменится после пересчёта, пользователь увидит в истории, что показывалось тогда, и сможет открыть актуальную карточку.</p>
+    </div>
+    <div class="decision">
+      <h3>Один лексикон на добавки и ингредиенты</h3>
+      <p>Парсер ищет каждый токен в одной таблице <code>ingredient_aliases</code> с trigram-индексом. Модератор, добавив синоним, сразу улучшает разбор всех будущих сканов.</p>
+    </div>
+  </div>
+</section>
+
+<section class="questions" aria-labelledby="qh">
+  <div class="section-head" style="margin-bottom:0">
+    <div class="eyebrow">Решено 14.09.2026</div>
+    <h2 id="qh">Принятые решения</h2>
+  </div>
+  <div class="q">
+    <h3>1. Профиль аллергий только на устройстве</h3>
+    <p>Таблица <code>user_allergens</code> убрана с сервера. Данные о здоровье не покидают телефон.</p>
+  </div>
+  <div class="q">
+    <h3>2. Анонимный токен устройства в MVP</h3>
+    <p>Вход по телефону можно добавить позже: поле <code>users.auth</code> к этому готово.</p>
+  </div>
+  <div class="q">
+    <h3>3. Хостинг PostgreSQL в Казахстане</h3>
+    <p>Этого требует закон РК «О персональных данных» (ст. 12). Распространяется ли требование на анонимную историю, уточнить у юриста.</p>
+  </div>
+  <div class="q">
+    <h3>4. Разбор OCR онлайн, словарь на телефоне</h3>
+    <p>Без сети приложение находит Е-коды и красит их по сохранённому словарю. Русские и казахские составы распознаёт Google Cloud Vision через сервер: ML Kit на устройстве не читает кириллицу.</p>
+  </div>
+  <div class="q">
+    <h3>5. Монорепозиторий</h3>
+    <p><code>projects/sostav</code>: <code>backend/</code>, <code>mobile/</code>, <code>docs/</code>.</p>
+  </div>
+</section>
+
+</div>

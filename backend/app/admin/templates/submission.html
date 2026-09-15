@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Заявка {{ s.barcode or s.id }}{% endblock %}
+{% block content %}
+<p><a href="/admin/submissions">← Очередь</a></p>
+<h1>{{ s.proposed_name or "Без названия" }} <span class="muted mono">{{ s.barcode or "" }}</span></h1>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+<p class="muted">
+  Статус: <b>{{ s.status }}</b> · OCR: {{ s.ocr_engine }}{% if s.ocr_confidence %} ({{ (s.ocr_confidence * 100)|round|int }}%){% endif %}
+  · создана {{ s.created_at.strftime("%d.%m.%Y %H:%M") }}
+  {% if s.existing_product_id %}· <b>исправление существующего продукта</b>{% endif %}
+  {% if same_barcode %}· ещё заявок с этим штрихкодом: {{ same_barcode|length }}{% endif %}
+</p>
+
+{% if s.status in ("pending", "in_review") %}
+<div class="grid2">
+  <div class="panel">
+    {% if s.images %}
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        {% for kind, url in s.images.items() %}
+          <a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="{{ kind }}" style="max-width:240px;max-height:320px;border:1px solid var(--line)"></a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Фото не приложены.</p>
+    {% endif %}
+    <label>Текст OCR (как распознан)<textarea readonly>{{ s.ocr_text }}</textarea></label>
+    {% if s.edited_text %}<label>Правка пользователя<textarea readonly>{{ s.edited_text }}</textarea></label>{% endif %}
+    {% if s.status == "pending" %}
+      <form method="post" action="/admin/submissions/{{ s.id }}/claim">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Взять в работу</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <form method="post" action="/admin/submissions/{{ s.id }}/approve" style="display:grid;gap:12px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="name">Название<input id="name" name="name" type="text" required value="{{ s.proposed_name or '' }}"></label>
+      <div class="grid2" style="gap:12px">
+        <label for="brand">Бренд<input id="brand" name="brand" type="text" value="{{ s.proposed_brand or '' }}"></label>
+        <label for="barcode">Штрихкод<input id="barcode" name="barcode" type="text" value="{{ s.barcode or '' }}"></label>
+      </div>
+      <label for="lang">Язык текста
+        <select id="lang" name="lang">
+          {% for code, title in [("ru", "Русский"), ("kk", "Қазақша"), ("en", "English")] %}
+            <option value="{{ code }}" {% if s.lang == code %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label for="ingredients_text">Состав (исправьте ошибки OCR)
+        <textarea id="ingredients_text" name="ingredients_text" required>{{ s.edited_text or s.ocr_text }}</textarea>
+      </label>
+      <div id="preview" class="muted">Предпросмотр оценки появится здесь.</div>
+      <button class="primary" type="submit">Одобрить и добавить в базу</button>
+    </form>
+    <form method="post" action="/admin/submissions/{{ s.id }}/reject" style="display:grid;gap:8px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="reason">Причина отклонения<input id="reason" name="reason" type="text" placeholder="Нечитаемое фото, не пищевой продукт…"></label>
+      <button class="danger" type="submit">Отклонить</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const textarea = document.getElementById("ingredients_text");
+  const preview = document.getElementById("preview");
+  let timer;
+  function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+  function renderItems(items) {
+    return "<ul style='margin:4px 0;padding-left:18px'>" + items.map(i => {
+      const risk = i.risk || "unknown";
+      const label = i.match ? `${esc(i.match.key)} · ${esc(i.match.name)}` : "не распознано";
+      const conf = i.match && i.match.method === "fuzzy" ? ` <b>нечётко ${Math.round(i.match.confidence * 100)}%</b>` : "";
+      const children = i.children.length ? renderItems(i.children) : "";
+      return `<li>${i.risk ? `<span class="chip ${risk}">${risk}</span> ` : ""}${esc(i.name)} <span class="muted">— ${label}</span>${conf}${children}</li>`;
+    }).join("") + "</ul>";
+  }
+  async function refresh() {
+    const resp = await fetch("/api/v1/analyze?lang=ru", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: textarea.value || " "}),
+    });
+    if (!resp.ok) { preview.textContent = "Не удалось разобрать текст"; return; }
+    const data = await resp.json();
+    const c = data.classification;
+    preview.innerHTML = `<p><span class="chip ${c.overall}">${c.overall}</span> скор ${c.score ?? "—"},
+      покрытие ${Math.round(c.coverage * 100)}%, аллергены: ${esc(data.allergens.contains.join(", ") || "нет")}</p>`
+      + renderItems(data.ingredients);
+  }
+  textarea.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 400); });
+  refresh();
+</script>
+{% else %}
+  <div class="panel">
+    <p>Заявка закрыта: <b>{{ s.status }}</b>{% if s.reject_reason %} — {{ s.reject_reason }}{% endif %}.</p>
+    {% if s.resulting_product_id %}<p>Продукт: <code>{{ s.resulting_product_id }}</code></p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

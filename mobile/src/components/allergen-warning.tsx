@@ -1,0 +1,31 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { useProfile } from '@/hooks/use-profile';
+import { useT } from '@/i18n';
+import { personalWarnings } from '@/lib/allergens';
+import type { Allergens } from '@/lib/types';
+import { radius, spacing } from '@/theme';
+
+/** Персональные предупреждения — отдельно от светофора: аллергия важнее общей оценки. */
+export function AllergenWarning({ allergens }: { allergens: Allergens }) {
+  const t = useT();
+  const { profile } = useProfile();
+  const { contains, mayContain } = personalWarnings(allergens, profile.allergens);
+  if (!contains.length && !mayContain.length) return null;
+
+  const names = (codes: string[]) => codes.map((c) => t(`allergen_${c}` as 'allergen_milk')).join(', ');
+
+  return (
+    <View style={styles.box} accessibilityRole="alert">
+      {contains.length ? <Text style={styles.strong}>⚠ {t('personalWarning', { items: names(contains) })}</Text> : null}
+      {mayContain.length ? <Text style={styles.text}>{t('personalMayContain', { items: names(mayContain) })}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Фиолетовый не пересекается с красным/жёлтым/зелёным светофора.
+  box: { backgroundColor: '#5B2A86', borderRadius: radius.md, padding: spacing.lg, gap: spacing.xs },
+  strong: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  text: { color: '#F1E6FA', fontSize: 15 },
+});

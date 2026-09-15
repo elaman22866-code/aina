@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<form method="post" action="/admin/login" class="panel" style="max-width:380px;margin:48px auto">
+  <h1>Вход для модераторов</h1>
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <label for="email">Почта <input id="email" name="email" type="email" required autofocus></label>
+  <label for="password">Пароль <input id="password" name="password" type="password" required></label>
+  <button class="primary" type="submit">Войти</button>
+</form>
+{% endblock %}

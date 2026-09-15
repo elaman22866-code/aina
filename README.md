@@ -1,0 +1,185 @@
+# Состав — сканер состава продуктов
+
+Мобильное приложение (iOS и Android) для Казахстана: сканирует штрихкод или фотографирует состав на упаковке и раскрашивает Е-добавки и ингредиенты по светофору (красный, жёлтый, зелёный). Аллергии пользователя подсвечиваются отдельно от общей оценки.
+
+```
+sostav/
+├── backend/            FastAPI + PostgreSQL: разбор состава, классификация, модерация, веб-админка
+│   ├── app/domain/     чистая логика: парсер, сопоставление, оценка, аллергены (покрыта тестами)
+│   ├── app/api/        REST API /api/v1
+│   ├── app/admin/      веб-админка /admin
+│   ├── alembic/        миграции схемы БД
+│   ├── data/           база Е-добавок, ингредиенты, аллергены, источники и отчёты на проверку
+│   └── scripts/        сборка базы добавок, загрузка словаря, импорт из Open Food Facts
+├── mobile/             Expo SDK 57 + React Native 0.86 (Expo Router, vision-camera v5, expo-text-extractor)
+├── docs/db-schema.html ER-диаграмма и описание таблиц
+└── docker-compose.yml  PostgreSQL для разработки
+```
+
+## Как устроено распознавание
+
+| Что сканируем | Где работает | Почему |
+|---|---|---|
+| Штрихкод | На телефоне: react-native-vision-camera v5 (`useObjectOutput`) | Мгновенно и без сети |
+| Состав латиницей (импорт) | На телефоне: expo-text-extractor (ML Kit на Android, Apple Vision на iOS) | Быстро, без сети |
+| Состав кириллицей (ru/kk) | На сервере: Google Cloud Vision | **OCR на устройстве не распознаёт кириллицу** |
+| Е-коды без сети | На телефоне: OCR устройства + сохранённая база добавок | Е-коды пишутся латиницей |
+
+Ключ Cloud Vision хранится только на сервере (`POST /api/v1/ocr`), в приложение он не попадает.
+
+---
+
+## 1. Backend
+
+Нужны [uv](https://docs.astral.sh/uv/) (он сам поставит Python 3.12) и PostgreSQL 15+.
+
+### PostgreSQL: выберите один вариант
+
+**A. Docker** (ближе всего к production):
+
+```bash
+docker compose up -d
+```
+
+**B. Без Docker и без установки** (удобно на Windows): встроенный PostgreSQL из Python-пакета. URL базы скрипт сам запишет в `backend/.env`.
+
+```bash
+cd backend
+uv run --group devdb python scripts/dev_postgres.py
+```
+
+В этой сборке нет расширения `pg_trgm`, поэтому поиск по названию работает по подстроке, без нечёткого совпадения. Для production используйте вариант A или управляемый PostgreSQL.
+
+**C. Свой PostgreSQL:** создайте базу `sostav` и пропишите `SOSTAV_DATABASE_URL` в `backend/.env` (образец — `.env.example`).
+
+### Запуск
+
+```bash
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run python scripts/load_dictionary.py --version 2026.09.15 --changelog "Первая загрузка"
+uv run python scripts/create_staff.py you@example.com --role admin
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+- API и документация: http://localhost:8000/docs
+- Админка модерации: http://localhost:8000/admin
+- `--host 0.0.0.0` нужен, чтобы телефон в той же Wi-Fi сети видел сервер.
+
+### Стартовая загрузка продуктов из Open Food Facts
+
+```bash
+uv run python scripts/import_off.py --country kazakhstan --max-pages 50
+uv run python scripts/import_off.py --country russia --max-pages 20 --with-ingredients-only
+```
+
+OFF ограничивает поисковый API, поэтому скрипт делает паузу 7 секунд между страницами.
+
+### Google Cloud Vision (распознавание русских и казахских составов)
+
+1. В Google Cloud Console включите **Cloud Vision API** и создайте API-ключ.
+2. Ограничьте ключ: только Cloud Vision API и только IP вашего сервера.
+3. Добавьте в `backend/.env`: `SOSTAV_GOOGLE_VISION_API_KEY=...`
+
+Без ключа всё остальное работает, а `POST /api/v1/ocr` отвечает 503.
+
+### База Е-добавок
+
+```bash
+uv run python scripts/build_additives.py --refresh   # пересобрать из Open Food Facts и data/sources/*
+uv run python scripts/load_dictionary.py             # опубликовать новую версию и пересчитать продукты
+```
+
+- **`data/review/additives_needs_review.md`** (и `.csv`) — добавки на ручную проверку перед релизом: все красные и те, где источники расходятся. Решение фиксируется в админке «Спорные добавки». При следующей пересборке оно не затирается.
+- **`data/review/translations_kk.csv`** — казахские названия для вычитки носителем.
+- **`data/sources/`** — курируемые данные: классификации IARC, запреты ЕС, США и ЕАЭС, ручные названия. Статусы по ТР ТС 029/2012 помечены `verified: false`, пока не сверены с первоисточником.
+
+### Тесты
+
+```bash
+uv run pytest                                          # unit-тесты: парсер, классификатор, аллергены, сборка базы, API
+SOSTAV_INTEGRATION=1 uv run pytest tests/integration   # сквозной сценарий на настоящей БД (нужны миграции и словарь)
+uv run ruff check . && uv run ruff format --check .
+```
+
+---
+
+## 2. Мобильное приложение
+
+vision-camera, OCR на устройстве и зашифрованный SQLite — нативные модули, поэтому **Expo Go не подойдёт**: нужна development build.
+
+### Что установить
+
+- Node.js 20+.
+- **Android:** [Android Studio](https://developer.android.com/studio): при установке отметьте Android SDK и Android Virtual Device. После установки задайте переменную `ANDROID_HOME` (обычно `C:\Users\<вы>\AppData\Local\Android\Sdk`) и добавьте `%ANDROID_HOME%\platform-tools` в `PATH`. JDK 17 входит в Android Studio. Нужен эмулятор или телефон с включённой «Отладкой по USB».
+- **iOS:** macOS с Xcode 16+ и CocoaPods. На Windows iOS-сборку делайте в облаке через EAS Build (ниже).
+
+### Первый запуск
+
+```bash
+cd mobile
+npm install
+cp .env.example .env        # укажите EXPO_PUBLIC_API_URL
+```
+
+Адрес backend в `.env`:
+
+| Где запускаете | `EXPO_PUBLIC_API_URL` |
+|---|---|
+| Эмулятор Android | `http://10.0.2.2:8000` |
+| Симулятор iOS | `http://localhost:8000` |
+| Реальный телефон | `http://<IP компьютера в Wi-Fi>:8000` (Windows: `ipconfig`) |
+
+### Android — локальная сборка
+
+```bash
+npx expo run:android              # эмулятор или телефон по USB
+npx expo run:android --device     # выбрать устройство из списка
+```
+
+Первая сборка занимает 5–15 минут, потом Metro обновляет JS мгновенно. Сканер штрихкодов и OCR нужно проверять на реальном телефоне: на эмуляторе камера виртуальная. На телефонах без сервисов Google (например, Huawei) OCR на устройстве недоступен, и приложение отправляет фото на сервер.
+
+### Проверки без сборки
+
+```bash
+npm run typecheck
+npx expo-doctor
+npx expo export --platform android --output-dir dist   # собрать JS-бандл и проверить импорты
+```
+
+### iOS — локальная сборка (только macOS)
+
+```bash
+npx expo run:ios                  # симулятор
+npx expo run:ios --device         # iPhone по кабелю; нужна Apple ID подпись в Xcode
+```
+
+Камеры в симуляторе iOS нет, сканирование проверяется только на iPhone.
+
+### Сборка в облаке EAS (iOS с Windows, APK для тестировщиков)
+
+```bash
+npm install -g eas-cli
+eas login
+eas init
+eas build --profile development --platform android   # APK с dev-клиентом
+eas build --profile development --platform ios        # нужен аккаунт Apple Developer
+npx expo start --dev-client                           # затем открыть приложение на телефоне
+```
+
+В `eas.json` в профиле `development` замените `EXPO_PUBLIC_API_URL` на адрес своего компьютера.
+
+### HTTP и HTTPS
+
+Для разработки подходит `http://` в локальной сети. Для тестовых и production-сборок backend должен работать по **HTTPS**: Android и iOS по умолчанию блокируют незашифрованный трафик в release-сборках.
+
+---
+
+## 3. Данные и приватность
+
+- **Профиль аллергий** хранится только в SecureStore телефона (Keychain / Android Keystore) и на сервер не отправляется. Совпадения считаются на устройстве.
+- **Локальная история и кэш** лежат в SQLite, зашифрованной SQLCipher. Ключ генерируется на устройстве.
+- **На сервере** хранится только анонимный токен устройства и история сканов, без имени, телефона и почты. `DELETE /api/v1/me` удаляет аккаунт вместе с историей.
+- **Хостинг:** Закон РК «О персональных данных и их защите» (ст. 12) требует хранить персональные данные граждан РК на территории Казахстана. Разместите PostgreSQL в казахстанском дата-центре и уточните у юриста, распространяется ли требование на анонимную историю.
+- **Open Food Facts** распространяется по лицензии ODbL: в карточках товаров из OFF показывается атрибуция.
