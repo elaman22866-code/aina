@@ -103,6 +103,20 @@ SOSTAV_INTEGRATION=1 uv run pytest tests/integration   # сквозной сце
 uv run ruff check . && uv run ruff format --check .
 ```
 
+Встроенная dev-база не поддерживает `pg_trgm`, поэтому нечёткий поиск по названию проверяется только в CI на `postgres:17` (`.github/workflows/ci.yml`).
+
+### Production
+
+```bash
+docker build -t sostav-backend backend/
+docker run --env-file backend/.env sostav-backend uv run --no-sync alembic upgrade head
+docker run -d -p 8000:8000 --env-file backend/.env -v sostav-media:/app/media sostav-backend
+```
+
+- Перед backend поставьте reverse proxy с HTTPS (nginx, Caddy). Образ запускает uvicorn с `--proxy-headers`, чтобы лимиты считались по реальному IP клиента.
+- В `.env` обязательно задайте свои `SOSTAV_SECRET_KEY` и `SOSTAV_DATABASE_URL`.
+- **Лимиты** (`app/services/rate_limit.py`): 20 распознаваний за 10 минут на устройство, 10 регистраций устройств в час с одного IP, 10 неудачных входов в админку за 15 минут. Счётчики хранятся в памяти процесса, поэтому при нескольких экземплярах их нужно перенести в Redis.
+
 ---
 
 ## 2. Мобильное приложение
@@ -144,6 +158,7 @@ npx expo run:android --device     # выбрать устройство из с�
 
 ```bash
 npm run typecheck
+npm test                                               # Е-коды (совпадают с backend), аллергены профиля, язык этикетки
 npx expo-doctor
 npx expo export --platform android --output-dir dist   # собрать JS-бандл и проверить импорты
 ```

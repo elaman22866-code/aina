@@ -216,3 +216,27 @@ def test_admin_pages_render_and_require_login(app_and_off):
     # Формы без CSRF-токена отклоняются.
     csrf_less = client.post("/admin/aliases", data={"csrf": "forged", "alias": "x", "target": "E330"})
     assert csrf_less.status_code == 403
+
+
+def test_scan_sync_ignores_unknown_links_and_keeps_server_product(app_and_off):
+    client, _ = app_and_off
+    headers = {"Authorization": f"Bearer {client.post('/api/v1/devices', json={}).json()['token']}"}
+    scan_id = str(uuid.uuid4())
+    scan = {
+        "id": scan_id,
+        "product_id": str(uuid.uuid4()),  # такого продукта нет
+        "submission_id": str(uuid.uuid4()),  # и такой заявки тоже
+        "mode": "barcode",
+        "barcode": random_ean13(),
+        "scanned_at": datetime.now(UTC).isoformat(),
+    }
+    resp = client.post("/api/v1/scans/sync", headers=headers, json={"scans": [scan]})
+    assert resp.status_code == 200, resp.text
+    item = client.get("/api/v1/scans", headers=headers).json()["items"][0]
+    assert (item["product_id"], item["submission_id"]) == (None, None)
+
+
+def test_submission_requires_device_token(app_and_off):
+    client, _ = app_and_off
+    resp = client.post("/api/v1/submissions", json={"ocr_text": "сахар", "lang": "ru"})
+    assert resp.status_code == 401

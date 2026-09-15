@@ -29,6 +29,7 @@ from app.services.auth import (
     read_staff_session,
     verify_password,
 )
+from app.services.rate_limit import ADMIN_LOGIN_FAILURES_PER_IP, client_ip, limiter
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -77,9 +78,18 @@ async def login(
     email: Annotated[str, Form()],
     password: Annotated[str, Form()],
 ):
+    # Считаем только неудачные попытки: пока лимит исчерпан, пароль даже не проверяется.
+    failures_key = f"admin-login:{client_ip(request)}"
+    retry_after = limiter.blocked(failures_key, ADMIN_LOGIN_FAILURES_PER_IP)
+    if retry_after is not None:
+        minutes = int(retry_after // 60) + 1
+        return render(request, "login.html", error=f"Слишком много неудачных попыток. Повторите через {minutes} мин.")
+
     staff = await session.scalar(select(StaffUser).where(StaffUser.email == email.strip().lower()))
     if staff is None or not staff.is_active or not verify_password(staff.password_hash, password):
+        limiter.hit(failures_key, ADMIN_LOGIN_FAILURES_PER_IP)
         return render(request, "login.html", error="Неверная почта или пароль")
+    limiter.reset(failures_key)
     response = RedirectResponse("/admin/submissions", status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(
         SESSION_COOKIE,

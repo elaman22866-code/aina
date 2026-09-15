@@ -72,6 +72,10 @@ async def approve(
         raise ModerationError("Заявка уже закрыта")
     if not data.ingredients_text.strip():
         raise ModerationError("Состав не может быть пустым")
+    if data.lang not in ("ru", "kk", "en"):
+        raise ModerationError(f"Неизвестный язык текста: {data.lang}")
+    if not data.name.strip():
+        raise ModerationError("Название не может быть пустым")
 
     barcode = normalize_barcode(data.barcode) if data.barcode else None
     if data.barcode and barcode is None:

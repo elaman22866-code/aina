@@ -1,12 +1,13 @@
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile, status
 
 from app.api.deps import LangDep, SessionDep, StoreDep, UserDep
 from app.domain.analysis import analyze_text
 from app.domain.presenter import present_analysis
 from app.services.ocr import OcrUnavailable, recognize_text
+from app.services.rate_limit import OCR_PER_DEVICE, OCR_PER_IP, client_ip, enforce
 
 router = APIRouter(tags=["ocr"])
 
@@ -15,6 +16,7 @@ MAX_OCR_IMAGE_BYTES = 4 * 1024 * 1024
 
 @router.post("/ocr")
 async def ocr_ingredients(
+    request: Request,
     user: UserDep,
     session: SessionDep,
     store: StoreDep,
@@ -25,6 +27,8 @@ async def ocr_ingredients(
 
     Требует токен устройства: так эндпоинт с платным API нельзя дёргать анонимно.
     """
+    enforce(f"ocr:device:{user.id}", OCR_PER_DEVICE, "Лимит распознаваний исчерпан")
+    enforce(f"ocr:ip:{client_ip(request)}", OCR_PER_IP, "Лимит распознаваний исчерпан")
     if file.content_type not in ("image/jpeg", "image/png", "image/webp"):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Поддерживаются JPEG, PNG и WebP")
     image = await file.read(MAX_OCR_IMAGE_BYTES + 1)

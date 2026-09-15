@@ -10,6 +10,8 @@
 import argparse
 import asyncio
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -50,7 +52,17 @@ def main() -> None:
         subprocess.run([str(pg_ctl), "-D", str(DATA_DIR / "pgdata"), "stop"], check=False)
         return
 
-    server = pgserver.get_server(DATA_DIR, cleanup_mode=None)  # процесс переживает скрипт
+    # После некорректной остановки (перезагрузка, закрытый терминал) PostgreSQL сначала
+    # восстанавливается по WAL — это до минуты, pgserver в это время ещё не видит статус ready.
+    for attempt in range(12):
+        try:
+            server = pgserver.get_server(DATA_DIR, cleanup_mode=None)  # процесс переживает скрипт
+            break
+        except AssertionError:
+            if attempt == 11:
+                sys.exit("PostgreSQL не перешёл в состояние ready — смотрите backend/.devdb/log")
+            print("PostgreSQL восстанавливается после некорректной остановки, ждём…")
+            time.sleep(5)
     uri = server.get_uri()  # postgresql://postgres:@127.0.0.1:PORT/postgres
     asyncio.run(ensure_database(uri))
     url = uri.replace("postgresql://", "postgresql+asyncpg://").rsplit("/", 1)[0] + "/sostav"

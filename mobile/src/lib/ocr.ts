@@ -6,6 +6,7 @@ import { OCR_IMAGE_MAX_SIDE, type Lang } from '@/constants';
 
 import { NetworkError, serverOcr } from './api';
 import { findECodes } from './e-codes';
+import { isLatinIngredientLabel } from './label-language';
 import type { Analysis } from './types';
 
 export type OcrOutcome = {
@@ -18,8 +19,6 @@ export type OcrOutcome = {
   offline: boolean;
   elapsedMs: number;
 };
-
-const LATIN_LABEL_RE = /\b(ingredients?|zutaten|ingrédients|ingredienti|ingredientes|composition|skład)\b/i;
 
 /**
  * On-device OCR (expo-text-extractor: ML Kit на Android, Apple Vision на iOS с языком по умолчанию)
@@ -65,11 +64,6 @@ export async function recognizeIngredients(photoPath: string, lang: Lang): Promi
     }
     throw error;
   }
-}
-
-export function isLatinIngredientLabel(text: string): boolean {
-  const latinWords = text.match(/\b[a-zA-Z]{3,}\b/g)?.length ?? 0;
-  return LATIN_LABEL_RE.test(text) && latinWords >= 5;
 }
 
 /** Уменьшаем фото до ~1600 px: быстрее загрузка на слабом мобильном интернете, OCR точность не теряет. */
