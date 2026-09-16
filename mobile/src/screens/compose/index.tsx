@@ -10,13 +10,14 @@ import { createSubmission, NetworkError, uploadSubmissionImage } from '@/lib/api
 import { saveScan } from '@/lib/db';
 import { analyzeLocally, saveLocalProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
+import type { OcrEngine } from '@/lib/ocr';
 import type { Analysis } from '@/lib/types';
 import { AnalysisView } from '@/screens/product/analysis-view';
 import { radius, spacing, usePalette } from '@/theme';
 
 export type ComposeParams = {
   text: string;
-  engine: 'mlkit' | 'gcv';
+  engine: OcrEngine;
   confidence: number | null;
   imageUri: string | null;
   barcode: string | null;
@@ -83,7 +84,7 @@ export function ComposeScreen(params: ComposeParams) {
       proposed_name: name.trim() || null,
       ocr_text: params.text,
       edited_text: edited,
-      ocr_engine: params.engine,
+      ocr_engine: params.engine === 'gcv' ? 'gcv' : 'mlkit',
       ocr_confidence: params.confidence,
       lang: profile.lang,
     });

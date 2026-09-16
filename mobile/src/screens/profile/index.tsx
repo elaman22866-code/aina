@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, SectionTitle, Segmented } from '@/components/ui';
@@ -8,6 +8,7 @@ import { useT } from '@/i18n';
 import { deleteAccount } from '@/lib/api';
 import { wipeLocalData } from '@/lib/db';
 import { dictionaryInfo } from '@/lib/dictionary';
+import { IS_EXPO_GO } from '@/lib/runtime';
 import { refreshDictionary } from '@/lib/sync';
 import { getVisionKey, setVisionKey } from '@/lib/vision';
 import { radius, spacing, usePalette } from '@/theme';
@@ -22,15 +23,21 @@ export function ProfileScreen() {
   const [hasVisionKey, setHasVisionKey] = useState(false);
   const [visionDraft, setVisionDraft] = useState('');
 
-  async function loadDictionaryInfo() {
+  const loadDictionaryInfo = useCallback(async () => {
     setDictionary(await dictionaryInfo().catch(() => null));
-  }
+  }, []);
 
   useEffect(() => {
-    loadDictionaryInfo();
-    getVisionKey()
-      .then((key) => setHasVisionKey(!!key))
-      .catch(() => {});
+    let alive = true;
+    (async () => {
+      const [info, key] = await Promise.all([dictionaryInfo().catch(() => null), getVisionKey().catch(() => null)]);
+      if (!alive) return;
+      setDictionary(info);
+      setHasVisionKey(!!key);
+    })();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   async function updateDictionary() {
@@ -159,6 +166,7 @@ export function ProfileScreen() {
         <Text style={{ color: palette.muted, lineHeight: 20 }}>
           {SERVER_ENABLED ? t('privacyText') : t('privacyTextLocal')}
         </Text>
+        {IS_EXPO_GO ? <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('privacyExpoGo')}</Text> : null}
         <Button title={t('deleteData')} variant="danger" onPress={confirmDelete} />
       </Card>
     </ScrollView>

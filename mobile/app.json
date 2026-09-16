@@ -34,6 +34,13 @@
       "expo-secure-store",
       "expo-localization",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Камера нужна, чтобы считать штрихкод или сфотографировать состав продукта.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-sqlite",
         {
           "useSQLCipher": true

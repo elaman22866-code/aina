@@ -2,7 +2,7 @@ import { SERVER_ENABLED } from '@/constants';
 
 import bundled from '../../assets/dictionary.json';
 import { Lexicon } from './analysis';
-import { getDb, getMeta } from './db';
+import { downloadedDictionaryRows, getMeta } from './db';
 import type { DictionaryEntry, DictionaryExport } from './types';
 
 // База добавок встроена в приложение (assets/dictionary.json, собирается
@@ -32,10 +32,7 @@ async function loadLexicon(): Promise<Lexicon> {
 async function downloadedDictionary(): Promise<Pick<DictionaryExport, 'version' | 'additives' | 'ingredients'> | null> {
   const version = await getMeta('dictionary_version');
   if (!version) return null;
-  const db = await getDb();
-  const rows = await db.getAllAsync<{ kind: string; entry_json: string }>(
-    'SELECT kind, entry_json FROM dictionary ORDER BY kind, id',
-  );
+  const rows = await downloadedDictionaryRows();
   if (!rows.length) return null;
   const pick = (kind: string) =>
     rows.filter((r) => r.kind === kind).map((r) => JSON.parse(r.entry_json) as DictionaryEntry);

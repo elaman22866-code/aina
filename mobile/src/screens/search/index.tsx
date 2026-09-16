@@ -21,13 +21,12 @@ export function SearchScreen() {
   const [offline, setOffline] = useState(false);
   const [searched, setSearched] = useState(false);
 
+  const trimmed = query.trim();
+  const short = trimmed.length < MIN_QUERY;
+
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < MIN_QUERY) {
-      setItems([]);
-      setSearched(false);
-      return;
-    }
+    if (short) return;
+    const q = trimmed;
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
@@ -46,11 +45,12 @@ export function SearchScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, profile.lang]);
+  }, [trimmed, short, profile.lang]);
 
   // Введённый штрихкод можно сразу найти в Open Food Facts, даже если его нет среди сохранённых.
-  const typedBarcode = normalizeBarcode(query.trim());
-  const note = offline ? t('searchOffline') : !SERVER_ENABLED && query.trim().length >= MIN_QUERY ? t('searchLocal') : null;
+  const typedBarcode = normalizeBarcode(trimmed);
+  const results = short ? [] : items;
+  const note = offline ? t('searchOffline') : !SERVER_ENABLED && !short ? t('searchLocal') : null;
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -75,11 +75,11 @@ export function SearchScreen() {
         </Pressable>
       ) : null}
       <FlatList
-        data={items}
+        data={results}
         keyExtractor={(p) => p.id}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          searched && !typedBarcode ? (
+          searched && !short && !typedBarcode ? (
             <Text style={[styles.note, { color: palette.muted }]}>{t('searchEmpty')}</Text>
           ) : null
         }

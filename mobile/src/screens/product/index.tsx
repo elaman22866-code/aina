@@ -33,64 +33,78 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   const [state, setState] = useState<State>({ kind: 'loading' });
   const recorded = useRef(false);
 
-  const load = useCallback(async () => {
-    const cached = await cachedProduct(barcode ? { barcode } : { id }, profile.lang).catch(() => null);
-    if (cached) setState({ kind: 'card', card: cached, offline: false });
-
-    // Свою карточку не перезаписываем данными из сети: состав пользователь проверил сам.
-    if (cached && isLocalCard(cached)) {
-      if (barcode) record(cached);
-      return;
-    }
-
-    try {
-      if (barcode) {
-        const result = await lookupBarcode(barcode, profile.lang);
-        if (result.found) {
-          setState({ kind: 'card', card: result.card, offline: false });
-          record(result.card);
-        } else if (cached) {
-          record(cached);
-        } else {
-          setState({ kind: 'not-found', barcode: result.barcode, pending: result.pending, preview: result.preview });
-        }
-      } else if (id) {
-        const fresh = await refreshProduct(id, profile.lang);
-        if (fresh) setState({ kind: 'card', card: fresh, offline: false });
-        else if (!cached) setState({ kind: 'error', barcode: null });
-      }
-    } catch (error) {
-      if (cached) {
-        setState({ kind: 'card', card: cached, offline: error instanceof NetworkError });
-        if (barcode) record(cached);
-      } else {
-        setState({ kind: 'error', barcode: barcode ?? null });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [barcode, id, profile.lang]);
-
   // Скан записывается в историю один раз, с оценкой, которую пользователь увидел.
-  function record(card: ProductCard) {
-    if (recorded.current || !barcode) return;
-    recorded.current = true;
-    saveScan({
-      mode: 'barcode',
-      barcode,
-      product_id: card.id,
-      submission_id: null,
-      name: card.name,
-      score: card.classification.score,
-      risk: card.classification.overall,
-      recognition_ms: scannedAt ? Date.now() - scannedAt : null,
-    })
-      .then(syncHistory)
-      .catch(() => {});
-  }
+  const record = useCallback(
+    (card: ProductCard) => {
+      if (recorded.current || !barcode) return;
+      recorded.current = true;
+      saveScan({
+        mode: 'barcode',
+        barcode,
+        product_id: card.id,
+        submission_id: null,
+        name: card.name,
+        score: card.classification.score,
+        risk: card.classification.overall,
+        recognition_ms: scannedAt ? Date.now() - scannedAt : null,
+      })
+        .then(syncHistory)
+        .catch(() => {});
+    },
+    [barcode, scannedAt],
+  );
+
+  // Кнопка «Повторить» просто увеличивает счётчик: загрузка живёт в эффекте и сама себя отменяет.
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((n) => n + 1);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let alive = true;
+    const show = (next: State) => {
+      if (alive) setState(next);
+    };
+
+    (async () => {
+      const cached = await cachedProduct(barcode ? { barcode } : { id }, profile.lang).catch(() => null);
+      if (!alive) return;
+      if (cached) show({ kind: 'card', card: cached, offline: false });
+
+      // Свою карточку не перезаписываем данными из сети: состав пользователь проверил сам.
+      if (cached && isLocalCard(cached)) {
+        if (barcode) record(cached);
+        return;
+      }
+
+      try {
+        if (barcode) {
+          const result = await lookupBarcode(barcode, profile.lang);
+          if (result.found) {
+            show({ kind: 'card', card: result.card, offline: false });
+            record(result.card);
+          } else if (cached) {
+            record(cached);
+          } else {
+            show({ kind: 'not-found', barcode: result.barcode, pending: result.pending, preview: result.preview });
+          }
+        } else if (id) {
+          const fresh = await refreshProduct(id, profile.lang);
+          if (fresh) show({ kind: 'card', card: fresh, offline: false });
+          else if (!cached) show({ kind: 'error', barcode: null });
+        }
+      } catch (error) {
+        if (cached) {
+          show({ kind: 'card', card: cached, offline: error instanceof NetworkError });
+          if (barcode) record(cached);
+        } else {
+          show({ kind: 'error', barcode: barcode ?? null });
+        }
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [barcode, id, profile.lang, record, attempt]);
 
   const photographIngredients = (code: string) =>
     router.replace({ pathname: '/', params: { mode: 'ingredients', barcode: code } });
@@ -100,7 +114,7 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   if (state.kind === 'error') {
     return (
       <CenteredState title={SERVER_ENABLED ? t('networkError') : t('networkErrorLocal')}>
-        <Button title={t('retry')} onPress={load} />
+        <Button title={t('retry')} onPress={retry} />
         {state.barcode ? (
           <Button
             title={t('scanIngredients')}

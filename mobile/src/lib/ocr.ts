@@ -1,35 +1,38 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { extractTextFromImage, isSupported as ocrSupported } from 'expo-text-extractor';
 import { Platform } from 'react-native';
 
 import { OCR_IMAGE_MAX_SIDE, type Lang, SERVER_ENABLED } from '@/constants';
 
 import { serverOcr } from './api';
 import { isLatinIngredientLabel } from './label-language';
+import { IS_EXPO_GO } from './runtime';
 import { getVisionKey, recognizeWithVision } from './vision';
+
+export type OcrEngine = 'device' | 'gcv' | 'manual';
 
 export type OcrOutcome = {
   text: string;
-  engine: 'mlkit' | 'gcv';
+  engine: OcrEngine;
   confidence: number | null;
   imageUri: string;
-  /** OCR телефона не справился с кириллицей, а облачного распознавания нет: текст нужно поправить руками */
+  /** Распознать не удалось ничем: состав нужно дописать вручную */
   limited: boolean;
   elapsedMs: number;
 };
 
 /**
- * OCR на телефоне (expo-text-extractor: ML Kit на Android, Apple Vision на iOS) не читает кириллицу.
- *  1. Латинская этикетка — хватает OCR телефона, мгновенно и без сети.
- *  2. Иначе — облачный Google Vision: через свой сервер, если он настроен,
- *     или напрямую с ключом, который пользователь указал в профиле.
- *  3. Облака нет или нет сети — отдаём что распознал телефон (Е-коды латиницей читаются всегда),
- *     а пользователь дописывает состав на следующем экране.
+ * Порядок распознавания:
+ *  1. OCR самого телефона (ML Kit на Android, Apple Vision на iOS) — мгновенно и без сети,
+ *     но читает только латиницу и в Expo Go недоступен;
+ *  2. латинская этикетка — этого достаточно;
+ *  3. иначе облачный Google Vision: через свой сервер, если он настроен, или напрямую
+ *     с ключом, который пользователь указал в профиле;
+ *  4. ничего не вышло — отдаём, что есть, и пользователь дописывает состав сам.
  */
 export async function recognizeIngredients(photoPath: string, lang: Lang): Promise<OcrOutcome> {
   const started = Date.now();
   const imageUri = await prepareImage(photoPath);
-  const outcome = (text: string, engine: 'mlkit' | 'gcv', confidence: number | null, limited: boolean): OcrOutcome => ({
+  const outcome = (text: string, engine: OcrEngine, confidence: number | null, limited: boolean): OcrOutcome => ({
     text,
     engine,
     confidence,
@@ -38,22 +41,13 @@ export async function recognizeIngredients(photoPath: string, lang: Lang): Promi
     elapsedMs: Date.now() - started,
   });
 
-  let local = '';
-  if (ocrSupported) {
-    try {
-      // Android-модуль открывает File(путь) и не понимает схему file://, iOS ждёт URL.
-      const source = Platform.OS === 'android' ? imageUri.replace(/^file:\/\//, '') : imageUri;
-      local = (await extractTextFromImage(source)).join('\n');
-    } catch {
-      // OCR на устройстве недоступен (например, телефон без сервисов Google)
-    }
-  }
-  if (isLatinIngredientLabel(local)) return outcome(local, 'mlkit', null, false);
+  const local = await deviceOcr(imageUri);
+  if (isLatinIngredientLabel(local)) return outcome(local, 'device', null, false);
 
   if (SERVER_ENABLED) {
     try {
       const remote = await serverOcr(imageUri, lang);
-      return outcome(remote.text, 'gcv', remote.confidence, false);
+      if (remote.text) return outcome(remote.text, 'gcv', remote.confidence, false);
     } catch {
       // нет сети или распознавание на сервере не настроено (503) — пробуем дальше
     }
@@ -69,7 +63,22 @@ export async function recognizeIngredients(photoPath: string, lang: Lang): Promi
     }
   }
 
-  return outcome(local, 'mlkit', null, true);
+  return outcome(local, local ? 'device' : 'manual', null, true);
+}
+
+/** В Expo Go нативного OCR нет, поэтому модуль подключается лениво и его отсутствие не ломает запуск. */
+async function deviceOcr(imageUri: string): Promise<string> {
+  if (IS_EXPO_GO) return '';
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const extractor = require('expo-text-extractor') as typeof import('expo-text-extractor');
+    if (!extractor.isSupported) return '';
+    // Android-модуль открывает File(путь) и не понимает схему file://, iOS ждёт URL.
+    const source = Platform.OS === 'android' ? imageUri.replace(/^file:\/\//, '') : imageUri;
+    return (await extractor.extractTextFromImage(source)).join('\n');
+  } catch {
+    return '';
+  }
 }
 
 /** Уменьшаем фото до ~1600 px: быстрее отправка на слабом мобильном интернете, точность OCR не теряется. */

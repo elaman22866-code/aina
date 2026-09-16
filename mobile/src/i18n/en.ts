@@ -53,6 +53,8 @@ export const en: Messages = {
   submit: 'Send for review',
   submitting: 'Sending…',
   submitted: 'Thank you! The product was sent to a moderator.',
+  enterManually: 'Enter ingredients by hand',
+  privacyExpoGo: 'In Expo Go the local database is not encrypted — that is how Expo Go itself works. A standalone build of the app encrypts it with SQLCipher.',
   notFoundTextLocal: 'This product is not in Open Food Facts. Photograph the ingredient list — you will get a rating right away, and the product is saved on this phone.',
   networkErrorLocal: 'No internet, so the barcode cannot be looked up. Photograph the ingredient list — it can be rated offline.',
   sourceLocal: 'Ingredients photographed by you and stored only on this phone',

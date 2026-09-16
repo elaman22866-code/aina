@@ -4,6 +4,8 @@ import * as SQLite from 'expo-sqlite';
 
 import type { Lang } from '@/constants';
 
+import { IS_EXPO_GO } from './runtime';
+
 import type { DictionaryExport, ProductCard, ScanRecord } from './types';
 
 // Локальная база зашифрована SQLCipher (плагин expo-sqlite, useSQLCipher в app.json).
@@ -26,8 +28,11 @@ async function databaseKey(): Promise<string> {
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   dbPromise ??= (async () => {
     const db = await SQLite.openDatabaseAsync(DB_NAME);
-    // Ключ — 64 hex-символа, сгенерированных нами: подстановка в PRAGMA безопасна.
-    await db.execAsync(`PRAGMA key = "x'${await databaseKey()}'"`);
+    // В Expo Go сборка SQLite без SQLCipher: база не шифруется, о чём сказано в профиле.
+    if (!IS_EXPO_GO) {
+      // Ключ — 64 hex-символа, сгенерированных нами: подстановка в PRAGMA безопасна.
+      await db.execAsync(`PRAGMA key = "x'${await databaseKey()}'"`);
+    }
     await db.execAsync(`
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS scans (
@@ -196,6 +201,12 @@ export async function replaceDictionary(data: DictionaryExport, etag: string) {
       String(data.additives.length + data.ingredients.length),
     );
   });
+}
+
+/** Используется только в режиме с сервером: словарь, скачанный вместо встроенного. */
+export async function downloadedDictionaryRows(): Promise<{ kind: string; entry_json: string }[]> {
+  const db = await getDb();
+  return db.getAllAsync<{ kind: string; entry_json: string }>('SELECT kind, entry_json FROM dictionary ORDER BY kind, id');
 }
 
 export async function wipeLocalData() {
