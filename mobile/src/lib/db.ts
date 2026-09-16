@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secure-storage';
 import * as SQLite from 'expo-sqlite';
 
 import type { Lang } from '@/constants';

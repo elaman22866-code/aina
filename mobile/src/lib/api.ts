@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secure-storage';
 
 import { API_URL, BARCODE_LOOKUP_TIMEOUT_MS, type Lang } from '@/constants';
 

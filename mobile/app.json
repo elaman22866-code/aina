@@ -51,6 +51,15 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "icon": "./assets/images/icon.png"
+    "icon": "./assets/images/icon.png",
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Состав",
+      "shortName": "Состав",
+      "lang": "ru",
+      "themeColor": "#1C5A84",
+      "backgroundColor": "#F4F7F6"
+    }
   }
 }

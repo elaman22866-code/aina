@@ -2,7 +2,7 @@
 // Ключ вводит сам пользователь в профиле; он хранится в Keychain / Android Keystore и уходит
 // только в Google. На сервере то же самое делает backend/app/services/ocr.py.
 
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secure-storage';
 
 const KEY_NAME = 'sostav.vision_api_key';
 const VISION_URL = 'https://vision.googleapis.com/v1/images:annotate';

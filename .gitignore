@@ -33,3 +33,5 @@ Thumbs.db
 # Служебные папки плагинов Claude Code
 .claude-flow/
 .expo/
+dist-web/
+mobile/dist-web/
