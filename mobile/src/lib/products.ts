@@ -8,6 +8,7 @@ import { type Lang, SERVER_ENABLED } from '@/constants';
 import { analyzeText, type Lexicon } from './analysis';
 import * as api from './api';
 import { normalizeBarcode } from './barcode';
+import { bundledProduct } from './catalog';
 import { cacheCard, cachedCard, searchCached } from './db';
 import { BUNDLED_DICTIONARY, getLexicon } from './dictionary';
 import { fetchOffProduct, type OffProduct } from './off';
@@ -57,6 +58,13 @@ export async function lookupBarcode(rawBarcode: string, lang: Lang): Promise<Bar
   }
 
   const started = Date.now();
+  // Сначала вшитый каталог товаров Казахстана: работает без сети и быстрее, чем запрос в OFF.
+  const local = bundledProduct(barcode);
+  if (local) {
+    const card = { ...cardFromOff(local, await getLexicon(), lang), lookup_ms: Date.now() - started };
+    await cacheCard(card, lang);
+    return { found: true, card };
+  }
   const off = await fetchOffProduct(barcode);
   if (!off) return { found: false, barcode, pending: false, preview: null };
   const card = { ...cardFromOff(off, await getLexicon(), lang), lookup_ms: Date.now() - started };
