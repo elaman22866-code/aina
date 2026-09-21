@@ -31,15 +31,18 @@ nova_group, is_halal, halal_cert, on_kz_shelf, in_nkt, kz_relevance, image_front
 
 Как данные попадают в приложение:
 
-1. **Офлайн-каталог** `mobile/assets/catalog.json` (сейчас 8 000 товаров, 6,1 МБ) вшит в сборку.
-   Собирается командой `python ../kz-food-db/export_mobile_catalog.py [--limit N] [--with-images]`
-   (запускать из `mobile/`). Формат — `OffProduct` из `src/lib/off.ts`. Читает его `src/lib/catalog.ts`.
+1. **Офлайн-каталог** `mobile/assets/catalog.db` — SQLite с полнотекстовым поиском (FTS5):
+   все 13 018 товаров с составом, добавки, аллергены, пищевая ценность, Nutri-Score, NOVA, халал,
+   отметка «на полке РК». 17,6 МБ. Собирается `npm run catalog` (из `mobile/`), рядом пишется
+   `catalog-version.json` — по нему приложение решает, перекопировать ли ассет. В git не хранится.
+   Читает его `src/lib/catalog.ts`, запросы и разбор строк — в `src/lib/catalog-queries.ts`.
+   Старый формат JSON остался как `--format json` и приложением больше не используется.
 2. **Порядок поиска товара** (`src/lib/products.ts`): вшитый каталог → свой backend (если задан
    `EXPO_PUBLIC_API_URL`) → Open Food Facts напрямую.
 3. **Backend PostgreSQL** заполняется скриптом `backend/scripts/import_kz_catalog.py --only-with-ingredients`.
 
-Если надо больше товаров, чем влезает в JSON, правильный путь — вшитая SQLite-база через `expo-sqlite`
-(работает в Expo Go), а не раздувание `catalog.json`.
+Metro отдаёт `.db` как ассет (`assetExts` в `metro.config.js`), `expo-sqlite` копирует его на устройство
+при первом запуске. Это работает в Expo Go.
 
 ## Expo Go на iPhone — правила, которые нельзя ломать
 
@@ -84,7 +87,6 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 ## Что известно как незакрытое
 
-- В офлайн-каталоге 8 000 из 13 018 товаров с составом — остальные есть только в SQLite.
 - 49 283 сомнительных привязки в `../kz-food-db/output/matches_review.csv` ждут ручной проверки.
 - Выгрузка Национального каталога РК (`../kz-food-db/RUN_NKT_EXPORT.cmd`) не настроена — упирается в вход.
-- Решить, хранить ли `assets/catalog.json` (6,1 МБ) в git или собирать при сборке.
+- Nutri-Score есть только у 566 товаров, NOVA у 3 505, халал у 133 — плашки показываем по наличию данных.

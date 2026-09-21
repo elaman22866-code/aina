@@ -1,31 +1,134 @@
-// Офлайн-каталог товаров Казахстана, вшитый в сборку: сканер находит состав без сети.
-// Файл assets/catalog.json собирается скриптом kz-food-db/export_mobile_catalog.py.
+// Офлайн-каталог товаров Казахстана: 13 018 товаров с составом прямо в сборке.
+// Файл assets/catalog.db собирается скриптом kz-food-db/export_mobile_catalog.py
+// (`npm run catalog`); схема таблиц описана там же.
+//
+// Ассет только читается: при первом запуске expo-sqlite копирует его в каталог приложения,
+// дальше запросы идут к копии. Повторная копия делается, только когда сменилась версия сборки.
 
-import bundled from '../../assets/catalog.json';
+import * as SQLite from 'expo-sqlite';
 
 import { normalizeBarcode } from './barcode';
 import type { OffProduct } from './off';
+import {
+  buildSearchSql,
+  ftsQuery,
+  type ProductRow,
+  PRODUCT_BY_BARCODE_SQL,
+  rowToProduct,
+  type SearchFilters,
+} from './catalog-queries';
 
-export type CatalogExport = {
-  generated_at: string;
+// Metro отдаёт .db как ассет (assetExts в metro.config.js), require возвращает его идентификатор.
+const CATALOG_ASSET = require('../../assets/catalog.db');
+const CATALOG_VERSION = require('../../assets/catalog-version.json') as {
+  version: string;
   count: number;
   license: string;
-  products: OffProduct[];
 };
 
-export const BUNDLED_CATALOG = bundled as CatalogExport;
+export const CATALOG_INFO = CATALOG_VERSION;
 
-let index: Map<string, OffProduct> | null = null;
+const DB_NAME = 'catalog.db';
 
-/** Ищет товар в переданном списке. Вынесено отдельно, чтобы можно было проверить тестом. */
-export function findInCatalog(barcode: string, products: OffProduct[]): OffProduct | null {
-  const normalized = normalizeBarcode(barcode) ?? barcode;
-  return products.find((p) => p.barcode === normalized) ?? null;
+export type CatalogProduct = OffProduct & {
+  manufacturer: string | null;
+  categories: string | null;
+  ingredientsLang: string;
+  nutriments: {
+    energyKcal: number | null;
+    proteins: number | null;
+    fat: number | null;
+    saturatedFat: number | null;
+    carbohydrates: number | null;
+    sugars: number | null;
+    fiber: number | null;
+    salt: number | null;
+  };
+  nutriscore: string | null;
+  novaGroup: number | null;
+  isHalal: boolean;
+  halalCert: string | null;
+  onKzShelf: boolean;
+  source: string | null;
+};
+
+export type CatalogSummary = {
+  barcode: string;
+  name: string | null;
+  brand: string | null;
+  quantity: string | null;
+  imageFrontUrl: string | null;
+  nutriscore: string | null;
+  novaGroup: number | null;
+  onKzShelf: boolean;
+};
+
+let dbPromise: Promise<SQLite.SQLiteDatabase | null> | null = null;
+
+/** База каталога. null — ассет не удалось открыть; вызывающий код работает дальше без каталога. */
+export function getCatalogDb(): Promise<SQLite.SQLiteDatabase | null> {
+  dbPromise ??= openCatalog().catch((error) => {
+    console.warn('Каталог товаров недоступен:', error);
+    return null;
+  });
+  return dbPromise;
 }
 
-/** Товар из вшитого каталога по штрихкоду. Индекс строится один раз при первом обращении. */
-export function bundledProduct(barcode: string): OffProduct | null {
-  index ??= new Map(BUNDLED_CATALOG.products.map((p) => [p.barcode, p]));
-  const normalized = normalizeBarcode(barcode) ?? barcode;
-  return index.get(normalized) ?? null;
+async function openCatalog(): Promise<SQLite.SQLiteDatabase> {
+  await SQLite.importDatabaseFromAssetAsync(DB_NAME, { assetId: CATALOG_ASSET });
+  let db = await SQLite.openDatabaseAsync(DB_NAME);
+
+  // Пересобрали каталог — копия на устройстве устарела, перезаписываем её.
+  const installed = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'version'");
+  if (installed?.value !== CATALOG_VERSION.version) {
+    await db.closeAsync();
+    await SQLite.importDatabaseFromAssetAsync(DB_NAME, { assetId: CATALOG_ASSET, forceOverwrite: true });
+    db = await SQLite.openDatabaseAsync(DB_NAME);
+  }
+  return db;
 }
+
+/** Товар из вшитого каталога по штрихкоду. null — такого штрихкода в каталоге нет. */
+export async function catalogProduct(barcode: string): Promise<CatalogProduct | null> {
+  const db = await getCatalogDb();
+  if (!db) return null;
+  const normalized = normalizeBarcode(barcode) ?? barcode;
+  const row = await db.getFirstAsync<ProductRow>(PRODUCT_BY_BARCODE_SQL, normalized);
+  return row ? rowToProduct(row) : null;
+}
+
+/** Поиск по названию, бренду и производителю. Пустой запрос — пустой результат. */
+export async function searchCatalog(
+  query: string,
+  filters: SearchFilters = {},
+  limit = 30,
+): Promise<CatalogSummary[]> {
+  const match = ftsQuery(query);
+  if (!match) return [];
+  const db = await getCatalogDb();
+  if (!db) return [];
+  const { sql, params } = buildSearchSql(match, filters, limit);
+  const rows = await db.getAllAsync<ProductRow>(sql, params);
+  return rows.map((row) => ({
+    barcode: row.barcode,
+    name: row.name_ru ?? row.name_kk ?? row.name_en,
+    brand: row.brand,
+    quantity: row.quantity,
+    imageFrontUrl: row.image_front_url,
+    nutriscore: row.nutriscore,
+    novaGroup: row.nova_group,
+    onKzShelf: row.on_kz_shelf === 1,
+  }));
+}
+
+/** Е-добавки товара с уровнем риска — как их посчитал конвейер kz-food-db. */
+export async function catalogAdditives(barcode: string) {
+  const db = await getCatalogDb();
+  if (!db) return [];
+  return db.getAllAsync<{ e_code: string; name_ru: string | null; risk: string | null }>(
+    'SELECT e_code, name_ru, risk FROM product_additives WHERE barcode = ? ORDER BY e_code',
+    normalizeBarcode(barcode) ?? barcode,
+  );
+}
+
+export type { SearchFilters };

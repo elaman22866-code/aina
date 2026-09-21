@@ -39,3 +39,4 @@ mobile/dist-web/
 # Каталог товаров: собирается из ../kz-food-db, в git не хранится
 mobile/assets/catalog.json
 mobile/assets/catalog.db
+mobile/assets/catalog-version.json

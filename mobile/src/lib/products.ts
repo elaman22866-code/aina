@@ -8,7 +8,7 @@ import { type Lang, SERVER_ENABLED } from '@/constants';
 import { analyzeText, type Lexicon } from './analysis';
 import * as api from './api';
 import { normalizeBarcode } from './barcode';
-import { bundledProduct } from './catalog';
+import { catalogProduct, type CatalogProduct, searchCatalog } from './catalog';
 import { cacheCard, cachedCard, searchCached } from './db';
 import { BUNDLED_DICTIONARY, getLexicon } from './dictionary';
 import { fetchOffProduct, type OffProduct } from './off';
@@ -59,7 +59,7 @@ export async function lookupBarcode(rawBarcode: string, lang: Lang): Promise<Bar
 
   const started = Date.now();
   // Сначала вшитый каталог товаров Казахстана: работает без сети и быстрее, чем запрос в OFF.
-  const local = bundledProduct(barcode);
+  const local = await catalogProduct(barcode);
   if (local) {
     const card = { ...cardFromOff(local, await getLexicon(), lang), lookup_ms: Date.now() - started };
     await cacheCard(card, lang);
@@ -88,18 +88,31 @@ export async function searchProducts(query: string, lang: Lang): Promise<{ items
       if (!(error instanceof api.NetworkError)) throw error;
     }
   }
+  // Свои и просмотренные карточки идут первыми: у них уже посчитана оценка.
   const cached = await searchCached(query);
-  return {
-    items: cached.map((c) => ({
-      id: c.id,
-      barcode: c.barcode,
-      name: c.name,
-      brand: c.brand,
-      score: c.classification.score,
-      overall: c.classification.overall,
-    })),
-    offline: SERVER_ENABLED,
-  };
+  const items: ProductSummary[] = cached.map((c) => ({
+    id: c.id,
+    barcode: c.barcode,
+    name: c.name,
+    brand: c.brand,
+    score: c.classification.score,
+    overall: c.classification.overall,
+  }));
+
+  const seen = new Set(items.map((i) => i.barcode).filter(Boolean));
+  for (const found of await searchCatalog(query, {}, 30)) {
+    if (seen.has(found.barcode)) continue;
+    // Оценку не показываем, пока не разобран состав: она считается при открытии карточки.
+    items.push({
+      id: `off:${found.barcode}`,
+      barcode: found.barcode,
+      name: found.name,
+      brand: found.brand,
+      score: null,
+      overall: 'unknown',
+    });
+  }
+  return { items, offline: SERVER_ENABLED };
 }
 
 export type LocalProductInput = { text: string; name: string | null; barcode: string | null; lang: Lang };
@@ -131,7 +144,7 @@ export async function analyzeLocally(text: string, lang: Lang): Promise<Analysis
   return analyzeText(text, await getLexicon(), lang);
 }
 
-function cardFromOff(off: OffProduct, lexicon: Lexicon, lang: Lang): ProductCard {
+function cardFromOff(off: OffProduct | CatalogProduct, lexicon: Lexicon, lang: Lang): ProductCard {
   const byTag = new Map(BUNDLED_DICTIONARY.allergens.filter((a) => a.off_tag).map((a) => [a.off_tag!, a.code]));
   const codes = (tags: string[]) => [...new Set(tags.map((t) => byTag.get(t)).filter((c): c is string => !!c))];
   const sourceAllergens = { contains: codes(off.allergenTags), may_contain: codes(off.traceTags) };
