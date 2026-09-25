@@ -42,6 +42,32 @@ export type Classification = {
 
 export type Allergens = { contains: string[]; may_contain: string[] };
 
+/** Пищевая ценность на 100 г. null у любого поля — значения в источнике нет. */
+export type Nutriments = {
+  energyKcal: number | null;
+  proteins: number | null;
+  fat: number | null;
+  saturatedFat: number | null;
+  carbohydrates: number | null;
+  sugars: number | null;
+  fiber: number | null;
+  salt: number | null;
+};
+
+/**
+ * Что известно о товаре сверх состава: пищевая ценность, Nutri-Score, NOVA, халал,
+ * продаётся ли в Казахстане. Приходит из каталога в сборке; у многих товаров пусто —
+ * тогда плашки не показываем, а не рисуем «нет данных» на пустом месте.
+ */
+export type CatalogFacts = {
+  nutriments: Nutriments | null;
+  nutriscore: string | null;
+  novaGroup: number | null;
+  isHalal: boolean;
+  halalCert: string | null;
+  onKzShelf: boolean;
+};
+
 export type Analysis = {
   classification: Classification;
   ingredients: Ingredient[];
@@ -67,6 +93,8 @@ export type ProductCard = {
   lookup_ms?: number;
   /** Аллергены из разметки Open Food Facts: сохраняются отдельно, чтобы пересчёт состава их не терял */
   source_allergens?: Allergens;
+  /** Есть только у товаров из каталога Казахстана */
+  facts?: CatalogFacts;
 };
 
 export type BarcodeLookup =
@@ -97,6 +125,17 @@ export type DictionaryExport = {
   additives: DictionaryEntry[];
   ingredients: DictionaryEntry[];
   allergens: { code: string; name: Record<string, string>; off_tag?: string | null }[];
+};
+
+/** Сохранённый товар. Живёт на телефоне и работает без аккаунта; `synced` — уже уехал в облако. */
+export type FavoriteRow = {
+  barcode: string;
+  product_id: string | null;
+  name: string | null;
+  score: number | null;
+  risk: Risk | null;
+  added_at: string;
+  synced: boolean;
 };
 
 export type ScanRecord = {

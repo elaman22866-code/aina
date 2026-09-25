@@ -11,6 +11,7 @@ import { deviceLang, useT } from '@/i18n';
 import { getDb } from '@/lib/db';
 import { getLexicon } from '@/lib/dictionary';
 import { refreshDictionary, syncHistory } from '@/lib/sync';
+import { usePalette } from '@/theme';
 
 function BackgroundSync() {
   useEffect(() => {
@@ -58,13 +59,22 @@ function useAuthRedirect() {
 
 function RootStack() {
   const t = useT();
+  const palette = usePalette();
   const { ready: profileReady } = useProfile();
   const { ready: authReady } = useAuth();
   useAuthRedirect();
 
   if (!profileReady || !authReady) return null;
   return (
-    <Stack screenOptions={{ headerBackTitle: '' }}>
+    <Stack
+      screenOptions={{
+        headerBackTitle: '',
+        // Без этого шапка остаётся белой поверх тёмного экрана.
+        headerStyle: { backgroundColor: palette.surface },
+        headerTintColor: palette.text,
+        contentStyle: { backgroundColor: palette.background },
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="welcome" options={{ headerShown: false }} />
       <Stack.Screen name="sign-in" options={{ title: t('signInTitle') }} />

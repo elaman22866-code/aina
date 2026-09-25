@@ -5,6 +5,7 @@ import { ACCOUNTS_ENABLED } from '@/constants';
 
 import * as auth from '@/lib/auth';
 import { pushScans } from '@/lib/cloud';
+import { pushFavorites } from '@/lib/favorites';
 import { startAuthAutoRefresh } from '@/lib/supabase';
 
 import { useProfile } from './use-profile';
@@ -57,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!id) return;
     syncWithAccount(id).catch(() => {});
     pushScans(id).catch(() => {});
+    pushFavorites(id).catch(() => {});
   }, [session?.user?.id, syncWithAccount]);
 
   const continueAsGuest = useCallback(async () => {

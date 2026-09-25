@@ -6,7 +6,7 @@ import type { Lang } from '@/constants';
 
 import { IS_EXPO_GO } from './runtime';
 
-import type { DictionaryExport, ProductCard, ScanRecord } from './types';
+import type { DictionaryExport, FavoriteRow, ProductCard, ScanRecord } from './types';
 
 // Локальная база зашифрована SQLCipher (плагин expo-sqlite, useSQLCipher в app.json).
 // Ключ генерируется на устройстве и лежит в Keychain / Android Keystore через SecureStore.
@@ -67,6 +67,15 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
         PRIMARY KEY (kind, id)
       );
       CREATE INDEX IF NOT EXISTS dictionary_key ON dictionary (key);
+      CREATE TABLE IF NOT EXISTS favorites (
+        barcode TEXT PRIMARY KEY NOT NULL,
+        product_id TEXT,
+        name TEXT,
+        score INTEGER,
+        risk TEXT,
+        added_at TEXT NOT NULL,
+        synced INTEGER NOT NULL DEFAULT 0
+      );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
     `);
     return db;
@@ -211,5 +220,56 @@ export async function downloadedDictionaryRows(): Promise<{ kind: string; entry_
 
 export async function wipeLocalData() {
   const db = await getDb();
-  await db.execAsync('DELETE FROM scans; DELETE FROM products;');
+  await db.execAsync('DELETE FROM scans; DELETE FROM products; DELETE FROM favorites;');
+}
+
+// ---------- избранное ----------
+
+// Избранное живёт на телефоне и работает без аккаунта; при входе уезжает в облако.
+type FavoriteDbRow = Omit<FavoriteRow, 'synced'> & { synced: number };
+
+export async function listFavoriteRows(): Promise<FavoriteRow[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<FavoriteDbRow>('SELECT * FROM favorites ORDER BY added_at DESC');
+  return rows.map((r) => ({ ...r, synced: r.synced === 1 }));
+}
+
+export async function isFavorite(barcode: string): Promise<boolean> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ barcode: string }>('SELECT barcode FROM favorites WHERE barcode = ?', barcode);
+  return row !== null;
+}
+
+export async function addFavoriteRow(favorite: Omit<FavoriteRow, 'added_at' | 'synced'>): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO favorites (barcode, product_id, name, score, risk, added_at, synced)
+     VALUES (?, ?, ?, ?, ?, ?, 0)`,
+    favorite.barcode,
+    favorite.product_id,
+    favorite.name,
+    favorite.score,
+    favorite.risk,
+    new Date().toISOString(),
+  );
+}
+
+export async function removeFavoriteRow(barcode: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM favorites WHERE barcode = ?', barcode);
+}
+
+export async function unsyncedFavorites(): Promise<FavoriteRow[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<FavoriteDbRow>('SELECT * FROM favorites WHERE synced = 0');
+  return rows.map((r) => ({ ...r, synced: false }));
+}
+
+export async function markFavoritesSynced(barcodes: string[]): Promise<void> {
+  if (!barcodes.length) return;
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE favorites SET synced = 1 WHERE barcode IN (${barcodes.map(() => '?').join(',')})`,
+    ...barcodes,
+  );
 }

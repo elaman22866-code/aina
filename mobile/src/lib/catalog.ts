@@ -9,6 +9,7 @@ import * as SQLite from 'expo-sqlite';
 
 import { normalizeBarcode } from './barcode';
 import type { OffProduct } from './off';
+import type { Nutriments } from './types';
 import {
   buildSearchSql,
   ftsQuery,
@@ -34,16 +35,7 @@ export type CatalogProduct = OffProduct & {
   manufacturer: string | null;
   categories: string | null;
   ingredientsLang: string;
-  nutriments: {
-    energyKcal: number | null;
-    proteins: number | null;
-    fat: number | null;
-    saturatedFat: number | null;
-    carbohydrates: number | null;
-    sugars: number | null;
-    fiber: number | null;
-    salt: number | null;
-  };
+  nutriments: Nutriments;
   nutriscore: string | null;
   novaGroup: number | null;
   isHalal: boolean;

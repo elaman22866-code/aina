@@ -8,18 +8,20 @@ import * as Crypto from 'expo-crypto';
 
 import type { Lang } from '@/constants';
 
-import type { DictionaryEntry, DictionaryExport, ProductCard, ScanRecord } from './types';
+import type { DictionaryEntry, DictionaryExport, FavoriteRow, ProductCard, ScanRecord } from './types';
 
 type CachedProduct = { card: ProductCard; lang: Lang; cachedAt: string };
 type Store = {
   scans: ScanRecord[];
   products: CachedProduct[];
+  favorites: FavoriteRow[];
   meta: Record<string, string>;
   dictionary: { kind: string; entry: DictionaryEntry }[];
 };
 
 const STORAGE_KEY = 'sostav.web.v1';
-const empty: Store = { scans: [], products: [], meta: {}, dictionary: [] };
+// favorites добавлено позже: у старых сохранений его нет, поэтому read() дополняет пустым списком.
+const empty: Store = { scans: [], products: [], favorites: [], meta: {}, dictionary: [] };
 
 let store: Store = read();
 
@@ -125,5 +127,37 @@ export async function downloadedDictionaryRows(): Promise<{ kind: string; entry_
 
 export async function wipeLocalData() {
   store = { ...empty, meta: store.meta, dictionary: store.dictionary };
+  write();
+}
+
+// ---------- избранное ----------
+
+export async function listFavoriteRows(): Promise<FavoriteRow[]> {
+  return [...store.favorites].sort((a, b) => b.added_at.localeCompare(a.added_at));
+}
+
+export async function isFavorite(barcode: string): Promise<boolean> {
+  return store.favorites.some((f) => f.barcode === barcode);
+}
+
+export async function addFavoriteRow(favorite: Omit<FavoriteRow, 'added_at' | 'synced'>): Promise<void> {
+  store.favorites = [
+    { ...favorite, added_at: new Date().toISOString(), synced: false },
+    ...store.favorites.filter((f) => f.barcode !== favorite.barcode),
+  ];
+  write();
+}
+
+export async function removeFavoriteRow(barcode: string): Promise<void> {
+  store.favorites = store.favorites.filter((f) => f.barcode !== barcode);
+  write();
+}
+
+export async function unsyncedFavorites(): Promise<FavoriteRow[]> {
+  return store.favorites.filter((f) => !f.synced);
+}
+
+export async function markFavoritesSynced(barcodes: string[]): Promise<void> {
+  for (const favorite of store.favorites) if (barcodes.includes(favorite.barcode)) favorite.synced = true;
   write();
 }

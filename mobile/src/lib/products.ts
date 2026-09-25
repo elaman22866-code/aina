@@ -12,7 +12,7 @@ import { catalogProduct, type CatalogProduct, searchCatalog } from './catalog';
 import { cacheCard, cachedCard, searchCached } from './db';
 import { BUNDLED_DICTIONARY, getLexicon } from './dictionary';
 import { fetchOffProduct, type OffProduct } from './off';
-import type { Allergens, Analysis, ProductCard, ProductSummary } from './types';
+import type { Allergens, Analysis, CatalogFacts, ProductCard, ProductSummary } from './types';
 
 export { normalizeBarcode };
 
@@ -159,6 +159,7 @@ function cardFromOff(off: OffProduct | CatalogProduct, lexicon: Lexicon, lang: L
       images: off.imageFrontUrl ? { front: off.imageFrontUrl } : {},
       ingredients_text: off.ingredientsText,
       source_allergens: sourceAllergens,
+      facts: catalogFacts(off),
       ...emptyAnalysis(lexicon),
       // Без текста состава пересчёта не будет, но аллергены из разметки OFF всё равно показываем.
       allergens: mergeAllergens({ contains: [], may_contain: [] }, sourceAllergens),
@@ -166,6 +167,22 @@ function cardFromOff(off: OffProduct | CatalogProduct, lexicon: Lexicon, lang: L
     lexicon,
     lang,
   );
+}
+
+/**
+ * Товар из Open Food Facts по сети знает только состав и картинку,
+ * товар из каталога в сборке — ещё и пищевую ценность, Nutri-Score, NOVA и халал.
+ */
+function catalogFacts(off: OffProduct | CatalogProduct): CatalogFacts | undefined {
+  if (!('nutriments' in off)) return undefined;
+  return {
+    nutriments: off.nutriments,
+    nutriscore: off.nutriscore,
+    novaGroup: off.novaGroup,
+    isHalal: off.isHalal,
+    halalCert: off.halalCert,
+    onKzShelf: off.onKzShelf,
+  };
 }
 
 function emptyAnalysis(lexicon: Lexicon) {

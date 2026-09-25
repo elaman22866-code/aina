@@ -23,14 +23,15 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: palette.accent,
+        tabBarInactiveTintColor: palette.muted,
         tabBarStyle: { backgroundColor: palette.surface, borderTopColor: palette.border },
         headerStyle: { backgroundColor: palette.surface },
         headerTintColor: palette.text,
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabScanner'), headerShown: false, tabBarIcon: icon('scan') }} />
-      <Tabs.Screen name="history" options={{ title: t('tabHistory'), tabBarIcon: icon('time-outline') }} />
       <Tabs.Screen name="search" options={{ title: t('tabSearch'), tabBarIcon: icon('search') }} />
+      <Tabs.Screen name="lists" options={{ title: t('tabLists'), tabBarIcon: icon('bookmark-outline') }} />
       <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>
   );

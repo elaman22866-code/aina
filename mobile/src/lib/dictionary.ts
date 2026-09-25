@@ -1,4 +1,4 @@
-import { SERVER_ENABLED } from '@/constants';
+import { type Lang, SERVER_ENABLED } from '@/constants';
 
 import bundled from '../../assets/dictionary.json';
 import { Lexicon } from './analysis';
@@ -8,6 +8,17 @@ import type { DictionaryEntry, DictionaryExport } from './types';
 // База добавок встроена в приложение (assets/dictionary.json, собирается
 // backend/scripts/export_mobile_dictionary.py). С сервером её можно обновлять без выпуска версии.
 export const BUNDLED_DICTIONARY = bundled as DictionaryExport;
+
+// Названия ингредиентов и добавок уже переведены в словаре, поэтому в src/i18n их не дублируем.
+const NAMES = new Map(
+  [...BUNDLED_DICTIONARY.ingredients, ...BUNDLED_DICTIONARY.additives].map((entry) => [entry.key, entry.name]),
+);
+
+/** Название по ключу словаря («palm-oil» → «Масло пальмовое»). Нет в словаре — вернётся сам ключ. */
+export function dictionaryName(key: string, lang: Lang): string {
+  const name = NAMES.get(key);
+  return name?.[lang] || name?.ru || name?.en || key;
+}
 
 let lexiconPromise: Promise<Lexicon> | null = null;
 

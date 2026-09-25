@@ -6,33 +6,57 @@ import { useT } from '@/i18n';
 import type { Ingredient } from '@/lib/types';
 import { RISK_COLORS, spacing, usePalette } from '@/theme';
 
-/** Дерево ингредиентов с цветовой разметкой. Красные и жёлтые раскрываются с пояснением. */
-export function IngredientList({ items, depth = 0 }: { items: Ingredient[]; depth?: number }) {
+/**
+ * Дерево ингредиентов с цветовой разметкой.
+ *
+ * С `onSelect` нажатие на узнанный ингредиент открывает лист с подробностями —
+ * так устроена карточка товара. Без `onSelect` красные и жёлтые раскрываются на месте:
+ * это нужно для предпросмотра сфотографированного состава, где листа нет.
+ */
+export function IngredientList({
+  items,
+  depth = 0,
+  onSelect,
+}: {
+  items: Ingredient[];
+  depth?: number;
+  onSelect?: (item: Ingredient) => void;
+}) {
   return (
     <View style={depth ? styles.nested : undefined}>
       {items.map((item, index) => (
-        <IngredientRow key={`${depth}-${index}-${item.text}`} item={item} depth={depth} />
+        <IngredientRow key={`${depth}-${index}-${item.text}`} item={item} depth={depth} onSelect={onSelect} />
       ))}
     </View>
   );
 }
 
-function IngredientRow({ item, depth }: { item: Ingredient; depth: number }) {
+function IngredientRow({
+  item,
+  depth,
+  onSelect,
+}: {
+  item: Ingredient;
+  depth: number;
+  onSelect?: (item: Ingredient) => void;
+}) {
   const t = useT();
   const palette = usePalette();
   const risk = item.risk;
-  const explainable = !!item.match?.explanation && (risk === 'red' || risk === 'yellow');
-  const [open, setOpen] = useState(risk === 'red');
+  const expandable = !!item.match?.explanation && (risk === 'red' || risk === 'yellow');
+  const openable = onSelect ? !!item.match : expandable;
+  const [open, setOpen] = useState(!onSelect && risk === 'red');
+  const press = onSelect ? () => onSelect(item) : () => setOpen((v) => !v);
 
   const title = item.match?.kind === 'additive' ? `${item.match.key} · ${item.match.name}` : (item.match?.name ?? item.name);
 
   return (
     <View>
       <Pressable
-        onPress={explainable ? () => setOpen((v) => !v) : undefined}
+        onPress={openable ? press : undefined}
         style={[styles.row, { borderBottomColor: palette.border }]}
-        accessibilityRole={explainable ? 'button' : undefined}
-        accessibilityState={explainable ? { expanded: open } : undefined}
+        accessibilityRole={openable ? 'button' : undefined}
+        accessibilityState={onSelect || !expandable ? undefined : { expanded: open }}
       >
         <View style={styles.dot}>{risk ? <RiskDot risk={risk} /> : null}</View>
         <View style={styles.body}>
@@ -49,15 +73,17 @@ function IngredientRow({ item, depth }: { item: Ingredient; depth: number }) {
           {item.match?.method === 'fuzzy' && item.match.confidence != null ? (
             <Text style={[styles.sub, { color: palette.muted }]}>≈ {Math.round(item.match.confidence * 100)}%</Text>
           ) : null}
-          {explainable && open ? (
+          {expandable && open ? (
             <Text style={[styles.explanation, { color: palette.text, borderLeftColor: RISK_COLORS[risk].fill }]}>
               {item.match?.explanation}
             </Text>
           ) : null}
         </View>
-        {explainable ? <Text style={{ color: palette.muted }}>{open ? '−' : '+'}</Text> : null}
+        {openable ? (
+          <Text style={{ color: palette.muted }}>{onSelect ? '›' : open ? '−' : '+'}</Text>
+        ) : null}
       </Pressable>
-      {item.children.length ? <IngredientList items={item.children} depth={depth + 1} /> : null}
+      {item.children.length ? <IngredientList items={item.children} depth={depth + 1} onSelect={onSelect} /> : null}
     </View>
   );
 }

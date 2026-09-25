@@ -12,7 +12,7 @@ import { analyzeLocally, saveLocalProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
 import type { OcrEngine } from '@/lib/ocr';
 import type { Analysis } from '@/lib/types';
-import { AnalysisView } from '@/screens/product/analysis-view';
+import { CompositionView } from '@/screens/product/composition';
 import { radius, spacing, usePalette } from '@/theme';
 
 export type ComposeParams = {
@@ -170,7 +170,7 @@ export function ComposeScreen(params: ComposeParams) {
           </Card>
         )}
 
-        {preview ? <AnalysisView analysis={preview} /> : null}
+        {preview ? <CompositionView analysis={preview} /> : null}
         <View style={{ height: spacing.xl }} />
       </ScrollView>
     </KeyboardAvoidingView>

@@ -1,26 +1,44 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Button, CenteredState, Loading } from '@/components/ui';
+import { FitBanner } from '@/components/fit-banner';
+import { Pill } from '@/components/pill';
+import { ProductSkeleton } from '@/components/skeleton';
+import { TabBar } from '@/components/tabs';
+import { ThemedText } from '@/components/themed-text';
+import { Button, CenteredState } from '@/components/ui';
 import { SERVER_ENABLED } from '@/constants';
+import { useAuth } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { NetworkError } from '@/lib/api';
 import { saveScan } from '@/lib/db';
+import { hasFavorite, toggleFavorite } from '@/lib/favorites';
+import { fitFor } from '@/lib/fit';
 import { cachedProduct, isLocalCard, lookupBarcode, refreshProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
-import type { Analysis, ProductCard } from '@/lib/types';
-import { spacing, usePalette } from '@/theme';
+import type { Analysis, Ingredient, ProductCard } from '@/lib/types';
+import { motion, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
-import { AnalysisView } from './analysis-view';
+import { CompositionView } from './composition';
+import { DetailSheet } from './detail-sheet';
+import { ForMeTab } from './for-me';
+import { HealthTab } from './health';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'card'; card: ProductCard; offline: boolean }
   | { kind: 'not-found'; barcode: string; pending: boolean; preview: Analysis | null }
   | { kind: 'error'; barcode: string | null };
+
+type Tab = 'forMe' | 'health' | 'composition';
+
+const TITLE_LINES = 4;
 
 /**
  * Карточка продукта по штрихкоду (после скана) или по id (из истории и поиска).
@@ -30,7 +48,12 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   const t = useT();
   const palette = usePalette();
   const { profile } = useProfile();
+  const { userId } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [tab, setTab] = useState<Tab>('forMe');
+  const [detail, setDetail] = useState<Ingredient | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [titleOpen, setTitleOpen] = useState(false);
   const recorded = useRef(false);
 
   // Скан записывается в историю один раз, с оценкой, которую пользователь увидел.
@@ -106,10 +129,36 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
     };
   }, [barcode, id, profile.lang, record, attempt]);
 
+  const card = state.kind === 'card' ? state.card : null;
+
+  useEffect(() => {
+    if (!card?.barcode) return;
+    hasFavorite(card.barcode).then(setSaved).catch(() => {});
+  }, [card?.barcode]);
+
+  // Вердикт пересчитывается только когда меняется товар или профиль, а не на каждый рендер.
+  const fit = useMemo(() => (card ? fitFor(profile, card) : null), [card, profile]);
+
+  // У полки человек часто не смотрит на экран: «не подходит» должно чувствоваться рукой.
+  // Только сразу после скана и только один раз — открытие из истории не вибрирует.
+  const buzzed = useRef(false);
+  useEffect(() => {
+    if (!scannedAt || !fit || buzzed.current || fit.verdict === 'unknown') return;
+    // Без профиля личного вердикта нет — вибрируем только на красный состав.
+    if (!fit.personalized && fit.composition !== 'red') return;
+    buzzed.current = true;
+    const type = {
+      avoid: Haptics.NotificationFeedbackType.Error,
+      caution: Haptics.NotificationFeedbackType.Warning,
+      ok: Haptics.NotificationFeedbackType.Success,
+    }[fit.verdict];
+    Haptics.notificationAsync(type).catch(() => {});
+  }, [fit, scannedAt]);
+
   const photographIngredients = (code: string) =>
     router.replace({ pathname: '/', params: { mode: 'ingredients', barcode: code } });
 
-  if (state.kind === 'loading') return <Loading label={t('loading')} />;
+  if (state.kind === 'loading') return <ProductSkeleton />;
 
   if (state.kind === 'error') {
     return (
@@ -130,52 +179,108 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
     return (
       <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
         <View style={styles.notFound}>
-          <Text style={[styles.title, { color: palette.text }]}>
-            {state.pending ? t('pendingTitle') : t('notFoundTitle')}
-          </Text>
-          <Text style={[styles.text, { color: palette.muted }]}>
+          <ThemedText variant="title2">{state.pending ? t('pendingTitle') : t('notFoundTitle')}</ThemedText>
+          <ThemedText tone="muted">
             {state.pending ? t('pendingText') : SERVER_ENABLED ? t('notFoundText') : t('notFoundTextLocal')}
-          </Text>
+          </ThemedText>
           <Button title={t('scanIngredients')} onPress={() => photographIngredients(state.barcode)} />
         </View>
-        {state.preview ? <AnalysisView analysis={state.preview} /> : null}
+        {state.preview ? <CompositionView analysis={state.preview} /> : null}
       </ScrollView>
     );
   }
 
-  const { card, offline } = state;
-  const sourceLabel = { off: t('sourceOff'), local: t('sourceLocal') }[card.source as string] ?? t('sourceCommunity');
+  const { offline } = state;
+  const sourceLabel = card!.facts
+    ? t('sourceCatalog')
+    : ({ off: t('sourceOff'), local: t('sourceLocal') }[card!.source as string] ?? t('sourceCommunity'));
+
   return (
-    <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
-      {offline ? <Text style={[styles.banner, { color: palette.muted }]}>{t('offlineCached')}</Text> : null}
-      <View style={styles.header}>
-        {card.images.front ? (
-          <Image source={{ uri: card.images.front }} style={styles.photo} contentFit="contain" />
+    <>
+      <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
+        {offline ? (
+          <ThemedText variant="footnote" tone="muted" style={styles.center}>
+            {t('offlineCached')}
+          </ThemedText>
         ) : null}
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: palette.text }]}>{card.name ?? card.barcode ?? t('appName')}</Text>
-          <Text style={[styles.text, { color: palette.muted }]}>
-            {[card.brand, card.quantity, card.barcode].filter(Boolean).join(' · ')}
-          </Text>
+
+        <View style={styles.header}>
+          {card!.images.front ? (
+            <Image source={{ uri: card!.images.front }} style={styles.photo} contentFit="contain" transition={150} />
+          ) : null}
+          <View style={styles.headerText}>
+            {/* Названия из реестра бывают на десяток строк и уводят вердикт за экран:
+                сворачиваем до четырёх, нажатие показывает целиком. */}
+            <ThemedText
+              variant="title2"
+              numberOfLines={titleOpen ? undefined : TITLE_LINES}
+              onPress={() => setTitleOpen((open) => !open)}
+            >
+              {card!.name ?? card!.barcode ?? t('appName')}
+            </ThemedText>
+            <ThemedText variant="subhead" tone="muted">
+              {[card!.brand, card!.quantity, card!.barcode].filter(Boolean).join(' · ')}
+            </ThemedText>
+          </View>
+          {card!.barcode ? (
+            <Pressable
+              onPress={() => toggleFavorite(card!, userId).then(setSaved)}
+              accessibilityRole="button"
+              accessibilityLabel={t(saved ? 'favoriteRemove' : 'favoriteAdd')}
+              accessibilityState={{ selected: saved }}
+              style={({ pressed }) => [styles.heart, pressed && { opacity: 0.6 }]}
+            >
+              <Ionicons name={saved ? 'heart' : 'heart-outline'} size={26} color={saved ? palette.danger : palette.muted} />
+            </Pressable>
+          ) : null}
         </View>
-      </View>
-      <AnalysisView analysis={card} />
-      {isLocalCard(card) && card.barcode ? (
-        <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card.barcode!)} />
-      ) : null}
-      <Text style={[styles.source, { color: palette.muted }]}>{sourceLabel}</Text>
-    </ScrollView>
+
+        {card!.facts?.isHalal || card!.facts?.onKzShelf ? (
+          <View style={styles.pills}>
+            {card!.facts.isHalal ? <Pill label={t('pillHalal')} /> : null}
+            {card!.facts.onKzShelf ? <Pill label={t('pillKzShelf')} /> : null}
+          </View>
+        ) : null}
+
+        {fit ? <FitBanner fit={fit} /> : null}
+
+        <TabBar<Tab>
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'forMe', label: t('tabForMe') },
+            { value: 'health', label: t('tabHealth') },
+            { value: 'composition', label: t('tabComposition') },
+          ]}
+        />
+
+        <Animated.View key={tab} entering={FadeIn.duration(motion.fast)}>
+          {tab === 'forMe' && fit ? <ForMeTab card={card!} fit={fit} /> : null}
+          {tab === 'health' ? <HealthTab facts={card!.facts} /> : null}
+          {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} /> : null}
+        </Animated.View>
+
+        {isLocalCard(card!) && card!.barcode ? (
+          <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card!.barcode!)} />
+        ) : null}
+
+        <ThemedText variant="caption" tone="muted" style={styles.center}>
+          {sourceLabel}
+        </ThemedText>
+      </ScrollView>
+
+      <DetailSheet item={detail} onClose={() => setDetail(null)} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
-  banner: { fontSize: 13, textAlign: 'center' },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
+  center: { textAlign: 'center' },
   header: { flexDirection: 'row', gap: spacing.lg, alignItems: 'center' },
   photo: { width: 72, height: 96, borderRadius: 8 },
   headerText: { flex: 1, gap: spacing.xs },
-  title: { fontSize: 22, fontWeight: '700' },
-  text: { fontSize: 15, lineHeight: 21 },
+  heart: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   notFound: { gap: spacing.md, paddingVertical: spacing.lg },
-  source: { fontSize: 12, textAlign: 'center' },
 });
