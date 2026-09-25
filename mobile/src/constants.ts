@@ -40,3 +40,19 @@ export const ALLERGEN_IMPLIES: Partial<Record<AllergenCode, AllergenCode[]>> = {
 
 export const BARCODE_LOOKUP_TIMEOUT_MS = 8000;
 export const OCR_IMAGE_MAX_SIDE = 1600;
+
+// Supabase: аккаунт, синхронизация и ассистент. Без ключей приложение работает как прежде —
+// всё на телефоне, экран входа не показывается. Anon-ключ публичный по замыслу, его защищает RLS.
+export const SUPABASE_URL: string | null = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, '') || null;
+export const SUPABASE_ANON_KEY: string | null = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() || null;
+export const ACCOUNTS_ENABLED = SUPABASE_URL !== null && SUPABASE_ANON_KEY !== null;
+
+// Диеты и ограничения профиля: по ним товар помечается «подходит вам» или «не подходит».
+export const DIET_CODES = ['halal', 'vegetarian', 'vegan', 'gluten_free', 'lactose_free'] as const;
+export type DietCode = (typeof DIET_CODES)[number];
+
+export const AVOID_CODES = ['palm_oil', 'sugar', 'additives', 'salt'] as const;
+export type AvoidCode = (typeof AVOID_CODES)[number];
+
+/** Длина кода подтверждения из письма. Ссылки в Expo Go ненадёжны, поэтому только код. */
+export const OTP_LENGTH = 6;

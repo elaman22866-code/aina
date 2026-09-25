@@ -1,10 +1,11 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SERVER_ENABLED } from '@/constants';
+import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ProfileProvider, useProfile } from '@/hooks/use-profile';
 import { deviceLang, useT } from '@/i18n';
 import { getDb } from '@/lib/db';
@@ -13,7 +14,7 @@ import { refreshDictionary, syncHistory } from '@/lib/sync';
 
 function BackgroundSync() {
   useEffect(() => {
-    // Словарь строится заранее, чтобы первый скан не ждал индекса синонимов.
+    // Словарь и каталог строятся заранее, чтобы первый скан не ждал индекса синонимов.
     getLexicon().catch(() => {});
     if (!SERVER_ENABLED) return;
     // С сервером: обновление словаря и выгрузка истории при запуске и возвращении в приложение.
@@ -29,13 +30,49 @@ function BackgroundSync() {
   return null;
 }
 
+// Экраны, которые открыты без входа.
+const PUBLIC_ROUTES = ['welcome', 'sign-in', 'sign-up', 'verify', 'reset', 'new-password'];
+
+/**
+ * Пока аккаунтов нет (ключи Supabase не заданы) — приложение открывается сразу.
+ * С аккаунтами: без сессии и без выбора «без аккаунта» пользователь попадает на экран входа.
+ */
+function useAuthRedirect() {
+  const { enabled, ready, session, guest } = useAuth();
+  const { ready: profileReady, profile } = useProfile();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!enabled || !ready || !profileReady) return;
+    const route = segments[0] ?? '';
+    const onPublicScreen = PUBLIC_ROUTES.includes(route);
+    const signedIn = session !== null;
+
+    if (!signedIn && !guest && !onPublicScreen) router.replace('/welcome');
+    else if (signedIn && onPublicScreen && route !== 'verify' && route !== 'new-password') {
+      router.replace(profile.onboarded ? '/' : '/onboarding');
+    }
+  }, [enabled, ready, profileReady, session, guest, profile.onboarded, segments, router]);
+}
+
 function RootStack() {
   const t = useT();
-  const { ready } = useProfile();
-  if (!ready) return null;
+  const { ready: profileReady } = useProfile();
+  const { ready: authReady } = useAuth();
+  useAuthRedirect();
+
+  if (!profileReady || !authReady) return null;
   return (
     <Stack screenOptions={{ headerBackTitle: '' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="welcome" options={{ headerShown: false }} />
+      <Stack.Screen name="sign-in" options={{ title: t('signInTitle') }} />
+      <Stack.Screen name="sign-up" options={{ title: t('signUpTitle') }} />
+      <Stack.Screen name="verify" options={{ title: t('verifyTitle') }} />
+      <Stack.Screen name="reset" options={{ title: t('resetTitle') }} />
+      <Stack.Screen name="new-password" options={{ title: t('resetTitle') }} />
+      <Stack.Screen name="onboarding" options={{ title: t('onboardingTitle'), headerBackVisible: false }} />
       <Stack.Screen name="barcode/[code]" options={{ title: t('appName') }} />
       <Stack.Screen name="product/[id]" options={{ title: t('appName') }} />
       <Stack.Screen name="compose" options={{ title: t('composeTitle') }} />
@@ -47,9 +84,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ProfileProvider initialLang={deviceLang()}>
-        <BackgroundSync />
-        <RootStack />
-        <StatusBar style="auto" />
+        <AuthProvider>
+          <BackgroundSync />
+          <RootStack />
+          <StatusBar style="auto" />
+        </AuthProvider>
       </ProfileProvider>
     </SafeAreaProvider>
   );

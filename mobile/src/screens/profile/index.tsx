@@ -1,11 +1,14 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, SectionTitle, Segmented } from '@/components/ui';
-import { ALLERGEN_CODES, type Lang, SERVER_ENABLED } from '@/constants';
+import { ALLERGEN_CODES, AVOID_CODES, DIET_CODES, type Lang, SERVER_ENABLED } from '@/constants';
+import { useAuth } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { deleteAccount } from '@/lib/api';
+import { wipeCloudData } from '@/lib/cloud';
 import { wipeLocalData } from '@/lib/db';
 import { dictionaryInfo } from '@/lib/dictionary';
 import { IS_EXPO_GO } from '@/lib/runtime';
@@ -16,7 +19,8 @@ import { radius, spacing, usePalette } from '@/theme';
 export function ProfileScreen() {
   const t = useT();
   const palette = usePalette();
-  const { profile, setLang, toggleAllergen } = useProfile();
+  const { profile, setLang, toggleAllergen, toggleDiet, toggleAvoid } = useProfile();
+  const { enabled: accountsEnabled, session, userId, signOut } = useAuth();
   const [dictionary, setDictionary] = useState<{ version: string; count: number } | null>(null);
   const [updating, setUpdating] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -60,20 +64,21 @@ export function ProfileScreen() {
     setVisionDraft('');
   }
 
+  function deleteConfirmText() {
+    if (userId) return t('deleteConfirmCloud');
+    return SERVER_ENABLED ? t('deleteConfirm') : t('deleteConfirmLocal');
+  }
+
   function confirmDelete() {
-    Alert.alert(t('deleteData'), SERVER_ENABLED ? t('deleteConfirm') : t('deleteConfirmLocal'), [
+    Alert.alert(t('deleteData'), deleteConfirmText(), [
       { text: t('cancel'), style: 'cancel' },
       {
         text: t('delete'),
         style: 'destructive',
         onPress: async () => {
-          if (SERVER_ENABLED) {
-            try {
-              await deleteAccount();
-            } catch {
-              // сервер недоступен — локальные данные всё равно удаляем
-            }
-          }
+          // Облако и сервер могут быть недоступны — телефон чистим в любом случае.
+          if (userId) await wipeCloudData(userId).catch(() => {});
+          if (SERVER_ENABLED) await deleteAccount().catch(() => {});
           await wipeLocalData();
         },
       },
@@ -86,6 +91,26 @@ export function ProfileScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
+      {accountsEnabled ? (
+        <Card>
+          <SectionTitle>{t('account')}</SectionTitle>
+          {session ? (
+            <>
+              {profile.displayName ? (
+                <Text style={[styles.switchLabel, { color: palette.text }]}>{profile.displayName}</Text>
+              ) : null}
+              <Text style={{ color: palette.muted }}>{session.user.email}</Text>
+              <Button title={t('signOut')} variant="secondary" onPress={signOut} />
+            </>
+          ) : (
+            <>
+              <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('accountGuest')}</Text>
+              <Button title={t('signInTitle')} onPress={() => router.push('/welcome')} />
+            </>
+          )}
+        </Card>
+      ) : null}
+
       <Card>
         <SectionTitle>{t('language')}</SectionTitle>
         <View style={styles.langRow}>
@@ -105,14 +130,37 @@ export function ProfileScreen() {
         <SectionTitle>{t('myAllergens')}</SectionTitle>
         <Text style={{ color: palette.muted }}>{t('myAllergensHint')}</Text>
         {ALLERGEN_CODES.map((code) => (
-          <View key={code} style={[styles.switchRow, { borderBottomColor: palette.border }]}>
-            <Text style={[styles.switchLabel, { color: palette.text }]}>{t(`allergen_${code}`)}</Text>
-            <Switch
-              value={profile.allergens.includes(code)}
-              onValueChange={() => toggleAllergen(code)}
-              accessibilityLabel={t(`allergen_${code}`)}
-            />
-          </View>
+          <SwitchRow
+            key={code}
+            label={t(`allergen_${code}`)}
+            value={profile.allergens.includes(code)}
+            onToggle={() => toggleAllergen(code)}
+          />
+        ))}
+      </Card>
+
+      <Card>
+        <SectionTitle>{t('diets')}</SectionTitle>
+        {DIET_CODES.map((code) => (
+          <SwitchRow
+            key={code}
+            label={t(`diet_${code}`)}
+            value={profile.diets.includes(code)}
+            onToggle={() => toggleDiet(code)}
+          />
+        ))}
+      </Card>
+
+      <Card>
+        <SectionTitle>{t('avoid')}</SectionTitle>
+        <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('avoidHint')}</Text>
+        {AVOID_CODES.map((code) => (
+          <SwitchRow
+            key={code}
+            label={t(`avoid_${code}`)}
+            value={profile.avoid.includes(code)}
+            onToggle={() => toggleAvoid(code)}
+          />
         ))}
       </Card>
 
@@ -173,6 +221,17 @@ export function ProfileScreen() {
   );
 }
 
+/** Строка «название — переключатель» с высотой не меньше 44pt. */
+function SwitchRow({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
+  const palette = usePalette();
+  return (
+    <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
+      <Text style={[styles.switchLabel, { color: palette.text }]}>{label}</Text>
+      <Switch value={value} onValueChange={onToggle} accessibilityLabel={label} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
   langRow: { alignItems: 'flex-start' },
@@ -180,9 +239,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 44,
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  switchLabel: { fontSize: 16 },
+  switchLabel: { fontSize: 16, flexShrink: 1, paddingRight: spacing.md },
   input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
 });
