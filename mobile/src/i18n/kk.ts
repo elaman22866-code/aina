@@ -235,4 +235,5 @@ export const kk: Messages = {
   itemRiskYellow: 'Ескертулері бар',
   itemRiskRed: 'Елеулі қауіп',
   itemRiskUnknown: 'Бағасы жоқ',
+  verifySpamHint: 'Хат әдетте бір минутта келеді. Келмесе — «Спам» мен «Промоакциялар» бөлімін қараңыз.',
 };

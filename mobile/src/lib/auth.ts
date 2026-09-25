@@ -68,12 +68,17 @@ function fail(error: { message: string; status?: number }): never {
   throw new AuthError(authErrorCode(error.message, error.status), error.message);
 }
 
-/** Регистрация. Письмо с кодом уходит сразу, сессия появится после verifyCode. */
-export async function signUp(email: string, password: string): Promise<void> {
+/**
+ * Регистрация. Обычно письмо с кодом уходит сразу, а сессия появится после verifyCode —
+ * тогда возвращается null. Если в Supabase выключено подтверждение почты, сессия приходит
+ * сразу: экран кода тогда не нужен, код просто не придёт.
+ */
+export async function signUp(email: string, password: string): Promise<Session | null> {
   if (!isEmail(email)) throw new AuthError('invalidEmail');
   if (!isPasswordStrong(password)) throw new AuthError('weakPassword');
-  const { error } = await client().auth.signUp({ email: email.trim(), password });
+  const { data, error } = await client().auth.signUp({ email: email.trim(), password });
   if (error) fail(error);
+  return data.session;
 }
 
 /** Подтверждение почты кодом из письма. Возвращает сессию — пользователь сразу входит. */

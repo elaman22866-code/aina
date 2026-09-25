@@ -21,9 +21,14 @@ export function SignUpScreen() {
     setBusy(true);
     setError(null);
     try {
-      await signUp(email, password);
-      // Пароль дальше не нужен: вход произойдёт по коду из письма.
-      router.push({ pathname: '/verify', params: { email: email.trim(), mode: 'signup' } });
+      const session = await signUp(email, password);
+      if (session) {
+        // Подтверждение почты в Supabase выключено — человек уже вошёл, ждать кода нечего.
+        router.replace('/onboarding');
+      } else {
+        // Пароль дальше не нужен: вход произойдёт по коду из письма.
+        router.push({ pathname: '/verify', params: { email: email.trim(), mode: 'signup' } });
+      }
     } catch (e) {
       setError(e instanceof AuthError ? e.code : 'unknown');
     } finally {

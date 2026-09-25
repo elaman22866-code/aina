@@ -235,4 +235,5 @@ export const en: Messages = {
   itemRiskYellow: 'Some concerns',
   itemRiskRed: 'Serious concerns',
   itemRiskUnknown: 'Not rated',
+  verifySpamHint: 'The email usually arrives within a minute. If not, check Spam and Promotions.',
 };

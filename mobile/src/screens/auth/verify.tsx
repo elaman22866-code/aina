@@ -60,6 +60,7 @@ export function VerifyScreen({ email, mode }: { email: string; mode: 'signup' | 
         maxLength={OTP_LENGTH}
         style={styles.code}
       />
+      <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>{t('verifySpamHint')}</Text>
       <ErrorText code={error} />
       {resent ? <Text style={{ color: palette.muted }}>{t('verifyResent')}</Text> : null}
       <Button title={t('verifyAction')} onPress={submit} loading={busy} disabled={!isCode(code)} />
