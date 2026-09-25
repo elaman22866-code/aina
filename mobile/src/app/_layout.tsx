@@ -65,6 +65,16 @@ function RootStack() {
   useAuthRedirect();
 
   if (!profileReady || !authReady) return null;
+
+  // На экранах входа крупный заголовок уже есть внутри экрана — в шапке он дублировался бы.
+  // Шапка остаётся ради стрелки «назад» и сливается с фоном; title нужен для заголовка вкладки в вебе.
+  const authScreen = (title: string) => ({
+    title,
+    headerTitle: '',
+    headerShadowVisible: false,
+    headerStyle: { backgroundColor: palette.background },
+  });
+
   return (
     <Stack
       screenOptions={{
@@ -77,12 +87,12 @@ function RootStack() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="welcome" options={{ headerShown: false }} />
-      <Stack.Screen name="sign-in" options={{ title: t('signInTitle') }} />
-      <Stack.Screen name="sign-up" options={{ title: t('signUpTitle') }} />
-      <Stack.Screen name="verify" options={{ title: t('verifyTitle') }} />
-      <Stack.Screen name="reset" options={{ title: t('resetTitle') }} />
-      <Stack.Screen name="new-password" options={{ title: t('resetTitle') }} />
-      <Stack.Screen name="onboarding" options={{ title: t('onboardingTitle'), headerBackVisible: false }} />
+      <Stack.Screen name="sign-in" options={authScreen(t('signInTitle'))} />
+      <Stack.Screen name="sign-up" options={authScreen(t('signUpTitle'))} />
+      <Stack.Screen name="verify" options={authScreen(t('verifyTitle'))} />
+      <Stack.Screen name="reset" options={authScreen(t('resetTitle'))} />
+      <Stack.Screen name="new-password" options={authScreen(t('resetTitle'))} />
+      <Stack.Screen name="onboarding" options={{ ...authScreen(t('onboardingTitle')), headerBackVisible: false }} />
       <Stack.Screen name="barcode/[code]" options={{ title: t('appName') }} />
       <Stack.Screen name="product/[id]" options={{ title: t('appName') }} />
       <Stack.Screen name="compose" options={{ title: t('composeTitle') }} />
