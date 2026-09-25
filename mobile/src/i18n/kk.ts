@@ -112,7 +112,7 @@ export const kk: Messages = {
   newPassword: 'Жаңа құпиясөз',
   savePassword: 'Құпиясөзді сақтау',
   verifyTitle: 'Хаттағы код',
-  verifyHint: '{email} мекенжайына алты таңбалы код жібердік. Хат жоқ болса, «Спам» қалтасын қараңыз.',
+  verifyHint: '{email} мекенжайына алты таңбалы код жібердік. Хат әдетте бір минутта келеді — келмесе, «Спам» мен «Промоакциялар» бөлімін қараңыз.',
   verifyAction: 'Растау',
   verifyResend: 'Кодты қайта жіберу',
   verifyResent: 'Код қайта жіберілді',
@@ -235,5 +235,4 @@ export const kk: Messages = {
   itemRiskYellow: 'Ескертулері бар',
   itemRiskRed: 'Елеулі қауіп',
   itemRiskUnknown: 'Бағасы жоқ',
-  verifySpamHint: 'Хат әдетте бір минутта келеді. Келмесе — «Спам» мен «Промоакциялар» бөлімін қараңыз.',
 };

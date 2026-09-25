@@ -109,7 +109,7 @@ export const ru = {
   newPassword: 'Новый пароль',
   savePassword: 'Сохранить пароль',
   verifyTitle: 'Код из письма',
-  verifyHint: 'Мы отправили шестизначный код на {email}. Проверьте папку «Спам», если письма нет.',
+  verifyHint: 'Мы отправили шестизначный код на {email}. Обычно письмо приходит за минуту — если его нет, загляните в «Спам» и «Промоакции».',
   verifyAction: 'Подтвердить',
   verifyResend: 'Отправить код ещё раз',
   verifyResent: 'Код отправлен заново',
@@ -232,7 +232,6 @@ export const ru = {
   itemRiskYellow: 'Есть оговорки',
   itemRiskRed: 'Серьёзные риски',
   itemRiskUnknown: 'Нет оценки',
-  verifySpamHint: 'Письмо обычно приходит за минуту. Если его нет — загляните в «Спам» и «Промоакции».',
 };
 
 export type Messages = typeof ru;

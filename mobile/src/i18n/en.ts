@@ -112,7 +112,7 @@ export const en: Messages = {
   newPassword: 'New password',
   savePassword: 'Save password',
   verifyTitle: 'Code from the email',
-  verifyHint: 'We sent a six-digit code to {email}. Check the spam folder if it has not arrived.',
+  verifyHint: 'We sent a six-digit code to {email}. It usually arrives within a minute; if not, check Spam and Promotions.',
   verifyAction: 'Confirm',
   verifyResend: 'Send the code again',
   verifyResent: 'Code sent again',
@@ -235,5 +235,4 @@ export const en: Messages = {
   itemRiskYellow: 'Some concerns',
   itemRiskRed: 'Serious concerns',
   itemRiskUnknown: 'Not rated',
-  verifySpamHint: 'The email usually arrives within a minute. If not, check Spam and Promotions.',
 };
