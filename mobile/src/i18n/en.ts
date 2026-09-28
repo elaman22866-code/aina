@@ -116,6 +116,7 @@ export const en: Messages = {
   verifyAction: 'Confirm',
   verifyResend: 'Send the code again',
   verifyResent: 'Code sent again',
+  verifyLinkInstead: 'Got a link instead of a code? Open it, then sign in',
   haveAccount: 'Already have an account? Sign in',
   noAccount: 'No account? Sign up',
   authInvalidEmail: 'Check the email address',

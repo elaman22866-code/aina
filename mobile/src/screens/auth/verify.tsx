@@ -66,6 +66,17 @@ export function VerifyScreen({ email, mode }: { email: string; mode: 'signup' | 
       <Pressable accessibilityRole="button" onPress={resend} style={styles.link}>
         <Text style={[styles.linkText, { color: palette.accent }]}>{t('verifyResend')}</Text>
       </Pressable>
+      {mode === 'signup' ? (
+        // Без своей почтовой службы Supabase шлёт стандартное письмо со ссылкой: переход по ней
+        // подтверждает адрес, и дальше остаётся обычный вход по паролю (supabase/README.md).
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.replace({ pathname: '/sign-in', params: { email } })}
+          style={styles.link}
+        >
+          <Text style={[styles.linkText, styles.center, { color: palette.accent }]}>{t('verifyLinkInstead')}</Text>
+        </Pressable>
+      ) : null}
     </AuthScreen>
   );
 }
@@ -74,4 +85,5 @@ const styles = StyleSheet.create({
   code: { fontSize: 28, letterSpacing: 8, textAlign: 'center' },
   link: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
   linkText: { fontSize: 15 },
+  center: { textAlign: 'center' },
 });

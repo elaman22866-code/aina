@@ -116,6 +116,7 @@ export const kk: Messages = {
   verifyAction: 'Растау',
   verifyResend: 'Кодты қайта жіберу',
   verifyResent: 'Код қайта жіберілді',
+  verifyLinkInstead: 'Хатта код емес, сілтеме келді ме? Оны ашып, содан кейін кіріңіз',
   haveAccount: 'Аккаунт бар ма? Кіру',
   noAccount: 'Аккаунт жоқ па? Тіркелу',
   authInvalidEmail: 'Пошта мекенжайын тексеріңіз',

@@ -113,6 +113,7 @@ export const ru = {
   verifyAction: 'Подтвердить',
   verifyResend: 'Отправить код ещё раз',
   verifyResent: 'Код отправлен заново',
+  verifyLinkInstead: 'В письме ссылка, а не код? Откройте её, затем войдите',
   haveAccount: 'Уже есть аккаунт? Войти',
   noAccount: 'Нет аккаунта? Зарегистрироваться',
   authInvalidEmail: 'Проверьте адрес почты',

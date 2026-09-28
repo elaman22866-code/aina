@@ -9,10 +9,10 @@ import { usePalette } from '@/theme';
 
 import { AuthScreen, ErrorText, Field } from './form';
 
-export function SignInScreen() {
+export function SignInScreen({ initialEmail = '' }: { initialEmail?: string }) {
   const t = useT();
   const palette = usePalette();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AuthErrorCode | null>(null);
