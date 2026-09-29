@@ -36,6 +36,10 @@ Thumbs.db
 dist-web/
 mobile/dist-web/
 
+# Служебные файлы Supabase CLI (привязка к проекту, кэш)
+supabase/.temp/
+supabase/.branches/
+
 # Каталог товаров: собирается из ../kz-food-db, в git не хранится
 mobile/assets/catalog.json
 mobile/assets/catalog.db

@@ -5,7 +5,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
 import { dictionaryName } from '@/lib/dictionary';
 import type { Fit, FitReason } from '@/lib/fit';
-import { formatNumber } from '@/lib/format';
+import { fitReasonText } from '@/lib/fit-text';
 import { FIT_COLORS, motion, radius, RISK_COLORS, spacing, usePalette } from '@/theme';
 
 import { riskLabelKey } from './score-badge';
@@ -107,35 +107,8 @@ const severityColor = (reason: FitReason) =>
 export function useFitReasonText() {
   const t = useT();
   const { profile } = useProfile();
-  const allergen = (code: string) => t(`allergen_${code}` as 'allergen_milk');
-  const item = (key?: string) => (key ? dictionaryName(key, profile.lang) : '');
-
-  return (reason: FitReason): string => {
-    switch (reason.source) {
-      case 'allergen':
-        return t('fitReasonAllergen', { name: allergen(reason.code) });
-      case 'trace':
-        return t('fitReasonTrace', { name: allergen(reason.code) });
-      case 'diet':
-        if (reason.code === 'halal' && reason.severity === 'info') {
-          return reason.detail ? t('fitHalalCert', { cert: reason.detail }) : t('fitHalalCertified');
-        }
-        return t('fitReasonDiet', {
-          diet: t(`diet_${reason.code}` as 'diet_halal'),
-          what: item(reason.detail),
-        });
-      case 'avoid':
-        return reason.code === 'additives'
-          ? t('fitReasonAdditives', { count: reason.detail ?? '' })
-          : t('fitReasonFound', { what: item(reason.detail) });
-      case 'nutrient':
-        return t(reason.code === 'salt' ? 'fitReasonSalt' : 'fitReasonSugar', {
-          value: reason.detail ? formatNumber(Number(reason.detail), profile.lang) : '',
-        });
-      case 'composition':
-        return t('fitReasonComposition');
-    }
-  };
+  return (reason: FitReason): string =>
+    fitReasonText(reason, profile.lang, t, (key) => dictionaryName(key, profile.lang));
 }
 
 const styles = StyleSheet.create({

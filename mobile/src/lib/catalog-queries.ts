@@ -68,15 +68,106 @@ export function ftsQuery(input: string): string | null {
   return words.length ? words.join(' ') : null;
 }
 
-/** Собирает запрос поиска. Значения всегда идут параметрами, в SQL подставляются только «?». */
+/**
+ * Слова запроса: у каждого — варианты написания (само слово и, например, его русский перевод).
+ * Товар подходит, если в нём есть хотя бы один вариант каждого слова.
+ */
+export type SearchTerms = string[][];
+
+/** Слова строки поиска как термины без вариантов — для экрана «Поиск». */
+export function termsOf(input: string): SearchTerms {
+  return (input ?? '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0)
+    .slice(0, 8)
+    .map((word) => [word]);
+}
+
+/** Термины → выражение FTS5: варианты через OR, слова через явный AND. */
+export function ftsMatch(terms: SearchTerms): string | null {
+  const phrase = (word: string) => `"${word.replaceAll('"', '""')}"*`;
+  const groups = terms
+    .filter((group) => group.length)
+    .map((group) => (group.length > 1 ? `(${group.map(phrase).join(' OR ')})` : phrase(group[0])));
+  // Неявный AND в FTS5 работает только между фразами: рядом со скобкой без AND — ошибка синтаксиса.
+  return groups.length ? groups.join(' AND ') : null;
+}
+
+/**
+ * Собирает запрос поиска. Значения всегда идут параметрами, в SQL подставляются только «?».
+ * `match` = null — без слов, только фильтры («всё халал на полке»): порядок по популярности в КЗ.
+ */
 export function buildSearchSql(
-  match: string,
+  match: string | null,
   filters: SearchFilters,
   limit: number,
 ): { sql: string; params: (string | number)[] } {
-  const where = ['products_fts MATCH ?'];
-  const params: (string | number)[] = [match];
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (match !== null) {
+    where.push('products_fts MATCH ?');
+    params.push(match);
+  }
+  const clauses = filterClauses(filters);
+  where.push(...clauses.where);
+  params.push(...clauses.params);
 
+  params.push(limit);
+  const condition = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const sql =
+    match !== null
+      ? `SELECT ${COLUMNS}
+     FROM products_fts f JOIN products p ON p.barcode = f.barcode
+     ${condition}
+     ORDER BY p.kz_rank, bm25(products_fts)
+     LIMIT ?`
+      : `SELECT ${COLUMNS}
+     FROM products p
+     ${condition}
+     ORDER BY p.kz_rank
+     LIMIT ?`;
+  return { sql, params };
+}
+
+// Где искать без FTS: названия, бренд и производитель одной строкой.
+const HAYSTACK = `(coalesce(p.name_ru, '') || ' ' || coalesce(p.name_kk, '') || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.manufacturer, ''))`;
+
+/** LIKE в SQLite не приравнивает строчные и заглавные кириллические буквы — перечисляем формы. */
+const caseForms = (word: string) => {
+  const lower = word.toLowerCase();
+  return [lower, lower.charAt(0).toUpperCase() + lower.slice(1), lower.toUpperCase()];
+};
+
+/**
+ * Тот же поиск без FTS5 — в веб-сборке SQLite этого модуля нет. Ищется подстрока в названиях,
+ * бренде и производителе: медленнее, но на 13 тысячах строк незаметно. Слова в терминах —
+ * только буквы и цифры, поэтому знаки % и _ сюда не попадают.
+ */
+export function buildLikeSearchSql(
+  terms: SearchTerms | null,
+  filters: SearchFilters,
+  limit: number,
+): { sql: string; params: (string | number)[] } {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  for (const group of terms ?? []) {
+    const forms = [...new Set(group.flatMap(caseForms))];
+    if (!forms.length) continue;
+    where.push(`(${forms.map(() => `${HAYSTACK} LIKE ?`).join(' OR ')})`);
+    params.push(...forms.map((form) => `%${form}%`));
+  }
+  const clauses = filterClauses(filters);
+  where.push(...clauses.where);
+  params.push(...clauses.params);
+
+  params.push(limit);
+  const condition = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  return { sql: `SELECT ${COLUMNS} FROM products p ${condition} ORDER BY p.kz_rank LIMIT ?`, params };
+}
+
+function filterClauses(filters: SearchFilters): { where: string[]; params: (string | number)[] } {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
   if (filters.onKzShelf) where.push('p.on_kz_shelf = 1');
   if (filters.halal) where.push('p.is_halal = 1');
   if (filters.maxSugar != null) {
@@ -95,17 +186,10 @@ export function buildSearchSql(
     );
     params.push(...allergens);
   }
-
-  params.push(limit);
-  const sql = `SELECT ${COLUMNS}
-     FROM products_fts f JOIN products p ON p.barcode = f.barcode
-     WHERE ${where.join(' AND ')}
-     ORDER BY p.kz_rank, bm25(products_fts)
-     LIMIT ?`;
-  return { sql, params };
+  return { where, params };
 }
 
-const tags = (value: string | null): string[] => (value ? value.split(',').filter(Boolean) : []);
+const tags =(value: string | null): string[] => (value ? value.split(',').filter(Boolean) : []);
 
 /** Строка базы → товар в том же виде, в каком его отдаёт Open Food Facts. */
 export function rowToProduct(row: ProductRow): CatalogProduct {

@@ -66,6 +66,14 @@ const LACTOSE_BEARING = ['milk', 'milk-powder', 'whey', 'lactose', 'cream'];
 const GLUTEN_GRAINS = ['wheat-flour', 'rye-flour', 'wheat-gluten', 'barley-malt'];
 const SUGARS = ['sugar', 'glucose-fructose-syrup', 'glucose-syrup', 'dextrose', 'fructose', 'invert-sugar-syrup'];
 const PALM = ['palm-oil', 'palm-kernel-oil'];
+
+/**
+ * Родственные ингредиенты: «без сахара» — это и без глюкозного сиропа, «без пальмового масла» —
+ * и без пальмоядрового. Ключ → вся его группа; ассистент расширяет исключения по этой таблице.
+ */
+export const INGREDIENT_GROUPS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  [SUGARS, PALM].flatMap((group) => group.map((key) => [key, group])),
+);
 const SEA = ['fish', 'crustaceans', 'molluscs'];
 
 /**
@@ -195,7 +203,7 @@ export function fitFor(profile: FitProfile, card: FitCard): Fit {
   };
 }
 
-function basisOf(card: FitCard): FitBasis {
+export function basisOf(card: FitCard): FitBasis {
   const tagged = card.allergens.contains.length > 0 || card.allergens.may_contain.length > 0;
   // Одна разметка аллергенов без состава — частичные данные: отсутствие метки не доказывает
   // отсутствие аллергена, поэтому найденное покажем, а «подходит» не скажем.

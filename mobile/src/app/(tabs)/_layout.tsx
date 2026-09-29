@@ -31,6 +31,10 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('tabScanner'), headerShown: false, tabBarIcon: icon('scan') }} />
       <Tabs.Screen name="search" options={{ title: t('tabSearch'), tabBarIcon: icon('search') }} />
+      <Tabs.Screen
+        name="assistant"
+        options={{ title: t('tabAssistant'), tabBarIcon: icon('chatbubble-ellipses-outline') }}
+      />
       <Tabs.Screen name="lists" options={{ title: t('tabLists'), tabBarIcon: icon('bookmark-outline') }} />
       <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>

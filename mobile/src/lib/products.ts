@@ -5,33 +5,21 @@ import * as Crypto from 'expo-crypto';
 
 import { type Lang, SERVER_ENABLED } from '@/constants';
 
-import { analyzeText, type Lexicon } from './analysis';
+import { analyzeText } from './analysis';
 import * as api from './api';
 import { normalizeBarcode } from './barcode';
-import { catalogProduct, type CatalogProduct, searchCatalog } from './catalog';
+import { cardFromOff, emptyAnalysis, withFreshAnalysis } from './card';
+import { catalogProduct, searchCatalog } from './catalog';
 import { cacheCard, cachedCard, searchCached } from './db';
-import { BUNDLED_DICTIONARY, getLexicon } from './dictionary';
-import { fetchOffProduct, type OffProduct } from './off';
-import type { Allergens, Analysis, CatalogFacts, ProductCard, ProductSummary } from './types';
+import { getLexicon } from './dictionary';
+import { fetchOffProduct } from './off';
+import type { Analysis, ProductCard, ProductSummary } from './types';
 
-export { normalizeBarcode };
+export { normalizeBarcode, withFreshAnalysis };
 
 export type BarcodeLookup =
   | { found: true; card: ProductCard }
   | { found: false; barcode: string; pending: boolean; preview: Analysis | null };
-
-/** Пересчитывает оценку по сохранённому тексту состава текущим словарём и на выбранном языке. */
-export function withFreshAnalysis(card: ProductCard, lexicon: Lexicon, lang: Lang): ProductCard {
-  if (card.ingredients_text == null) return card;
-  const analysis = analyzeText(card.ingredients_text, lexicon, lang);
-  return {
-    ...card,
-    classification: analysis.classification,
-    ingredients: analysis.ingredients,
-    allergens: mergeAllergens(analysis.allergens, card.source_allergens),
-    dictionary_version: analysis.dictionary_version,
-  };
-}
 
 /** Карточка из кэша телефона, сразу пересчитанная. Показывается мгновенно, до ответа сети. */
 export async function cachedProduct(by: { id?: string; barcode?: string }, lang: Lang): Promise<ProductCard | null> {
@@ -142,63 +130,4 @@ export async function saveLocalProduct(input: LocalProductInput): Promise<Produc
 
 export async function analyzeLocally(text: string, lang: Lang): Promise<Analysis> {
   return analyzeText(text, await getLexicon(), lang);
-}
-
-function cardFromOff(off: OffProduct | CatalogProduct, lexicon: Lexicon, lang: Lang): ProductCard {
-  const byTag = new Map(BUNDLED_DICTIONARY.allergens.filter((a) => a.off_tag).map((a) => [a.off_tag!, a.code]));
-  const codes = (tags: string[]) => [...new Set(tags.map((t) => byTag.get(t)).filter((c): c is string => !!c))];
-  const sourceAllergens = { contains: codes(off.allergenTags), may_contain: codes(off.traceTags) };
-  return withFreshAnalysis(
-    {
-      id: `off:${off.barcode}`,
-      barcode: off.barcode,
-      name: off.name[lang] ?? off.name.ru ?? off.name.kk ?? off.name.en ?? null,
-      brand: off.brand,
-      quantity: off.quantity,
-      source: 'off',
-      images: off.imageFrontUrl ? { front: off.imageFrontUrl } : {},
-      ingredients_text: off.ingredientsText,
-      source_allergens: sourceAllergens,
-      facts: catalogFacts(off),
-      ...emptyAnalysis(lexicon),
-      // Без текста состава пересчёта не будет, но аллергены из разметки OFF всё равно показываем.
-      allergens: mergeAllergens({ contains: [], may_contain: [] }, sourceAllergens),
-    },
-    lexicon,
-    lang,
-  );
-}
-
-/**
- * Товар из Open Food Facts по сети знает только состав и картинку,
- * товар из каталога в сборке — ещё и пищевую ценность, Nutri-Score, NOVA и халал.
- */
-function catalogFacts(off: OffProduct | CatalogProduct): CatalogFacts | undefined {
-  if (!('nutriments' in off)) return undefined;
-  return {
-    nutriments: off.nutriments,
-    nutriscore: off.nutriscore,
-    novaGroup: off.novaGroup,
-    isHalal: off.isHalal,
-    halalCert: off.halalCert,
-    onKzShelf: off.onKzShelf,
-  };
-}
-
-function emptyAnalysis(lexicon: Lexicon) {
-  return {
-    classification: { score: null, overall: 'unknown' as const, counts: {}, coverage: 0, highlights: [] },
-    ingredients: [],
-    allergens: { contains: [], may_contain: [] },
-    dictionary_version: lexicon.version,
-  };
-}
-
-/** Как build_card на сервере: объединение без дублей, «может содержать» без того, что уже «содержит». */
-function mergeAllergens(fromText: Allergens, fromSource: Allergens | undefined): Allergens {
-  const contains = [...new Set([...fromText.contains, ...(fromSource?.contains ?? [])])].sort();
-  const mayContain = [...new Set([...fromText.may_contain, ...(fromSource?.may_contain ?? [])])]
-    .filter((code) => !contains.includes(code))
-    .sort();
-  return { contains, may_contain: mayContain };
 }

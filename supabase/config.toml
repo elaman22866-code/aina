@@ -1,0 +1,7 @@
+# Настройки Supabase CLI для `supabase functions deploy` (см. README.md, раздел «Ассистент»).
+# Остальные параметры CLI берёт по умолчанию; локальный стек Supabase проекту не нужен.
+project_id = "sostav"
+
+[functions.assistant]
+# Функцию вызывают только вошедшие пользователи: шлюз проверяет их токен до запуска кода.
+verify_jwt = true

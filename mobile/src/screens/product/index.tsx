@@ -112,7 +112,13 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
         } else if (id) {
           const fresh = await refreshProduct(id, profile.lang);
           if (fresh) show({ kind: 'card', card: fresh, offline: false });
-          else if (!cached) show({ kind: 'error', barcode: null });
+          else if (!cached && id.startsWith('off:')) {
+            // Товар из поиска или ответа ассистента, ещё не открытый на этом телефоне: ищем по штрихкоду
+            // (сначала в каталоге). В историю сканов не пишем — его не сканировали.
+            const result = await lookupBarcode(id.slice('off:'.length), profile.lang);
+            if (result.found) show({ kind: 'card', card: result.card, offline: false });
+            else show({ kind: 'not-found', barcode: result.barcode, pending: result.pending, preview: result.preview });
+          } else if (!cached) show({ kind: 'error', barcode: null });
         }
       } catch (error) {
         if (cached) {

@@ -11,12 +11,15 @@ import { normalizeBarcode } from './barcode';
 import type { OffProduct } from './off';
 import type { Nutriments } from './types';
 import {
+  buildLikeSearchSql,
   buildSearchSql,
-  ftsQuery,
+  ftsMatch,
   type ProductRow,
   PRODUCT_BY_BARCODE_SQL,
   rowToProduct,
   type SearchFilters,
+  type SearchTerms,
+  termsOf,
 } from './catalog-queries';
 
 // Metro отдаёт .db как ассет (assetExts в metro.config.js), require возвращает его идентификатор.
@@ -89,18 +92,41 @@ export async function catalogProduct(barcode: string): Promise<CatalogProduct | 
   return row ? rowToProduct(row) : null;
 }
 
+// В веб-сборке SQLite нет модуля FTS5 («no such module: fts5»): там поиск идёт через LIKE.
+// На телефоне FTS5 есть, и этот флаг никогда не взводится.
+let ftsMissing = false;
+
+async function findRows(
+  db: SQLite.SQLiteDatabase,
+  terms: SearchTerms | null,
+  filters: SearchFilters,
+  limit: number,
+): Promise<ProductRow[]> {
+  const match = terms ? ftsMatch(terms) : null;
+  if (!ftsMissing || match === null) {
+    try {
+      const { sql, params } = buildSearchSql(match, filters, limit);
+      return await db.getAllAsync<ProductRow>(sql, params);
+    } catch (error) {
+      if (!/fts5/i.test(String(error))) throw error;
+      ftsMissing = true;
+    }
+  }
+  const { sql, params } = buildLikeSearchSql(terms, filters, limit);
+  return db.getAllAsync<ProductRow>(sql, params);
+}
+
 /** Поиск по названию, бренду и производителю. Пустой запрос — пустой результат. */
 export async function searchCatalog(
   query: string,
   filters: SearchFilters = {},
   limit = 30,
 ): Promise<CatalogSummary[]> {
-  const match = ftsQuery(query);
-  if (!match) return [];
+  const terms = termsOf(query);
+  if (!terms.length) return [];
   const db = await getCatalogDb();
   if (!db) return [];
-  const { sql, params } = buildSearchSql(match, filters, limit);
-  const rows = await db.getAllAsync<ProductRow>(sql, params);
+  const rows = await findRows(db, terms, filters, limit);
   return rows.map((row) => ({
     barcode: row.barcode,
     name: row.name_ru ?? row.name_kk ?? row.name_en,
@@ -113,6 +139,20 @@ export async function searchCatalog(
   }));
 }
 
+/**
+ * Поиск для инструментов ассистента: слова с вариантами (null — только фильтры),
+ * товары целиком — по ним дальше разбирается состав.
+ */
+export async function catalogSearchProducts(
+  terms: SearchTerms | null,
+  filters: SearchFilters,
+  limit: number,
+): Promise<CatalogProduct[]> {
+  const db = await getCatalogDb();
+  if (!db) return [];
+  return (await findRows(db, terms, filters, limit)).map(rowToProduct);
+}
+
 /** Е-добавки товара с уровнем риска — как их посчитал конвейер kz-food-db. */
 export async function catalogAdditives(barcode: string) {
   const db = await getCatalogDb();
@@ -123,4 +163,4 @@ export async function catalogAdditives(barcode: string) {
   );
 }
 
-export type { SearchFilters };
+export type { SearchFilters, SearchTerms };
