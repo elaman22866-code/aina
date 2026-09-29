@@ -189,26 +189,53 @@ function filterClauses(filters: SearchFilters): { where: string[]; params: (stri
   return { where, params };
 }
 
-const tags =(value: string | null): string[] => (value ? value.split(',').filter(Boolean) : []);
+const tags = (value: string | null): string[] => (value ? value.split(',').filter(Boolean) : []);
+
+// Именованные HTML-сущности, которые встречаются в текстах из магазинов (и немного соседних).
+const ENTITIES: Record<string, string> = {
+  quot: '"', amp: '&', apos: "'", lt: '<', gt: '>', nbsp: ' ', thinsp: ' ', ensp: ' ', emsp: ' ',
+  mdash: '—', ndash: '–', dash: '‐', minus: '−', laquo: '«', raquo: '»', ldquo: '“', rdquo: '”',
+  bdquo: '„', lsquo: '‘', rsquo: '’', prime: '′', hellip: '…', bull: '•', middot: '·', deg: '°',
+  sup1: '¹', sup2: '²', sup3: '³', frac12: '½', frac14: '¼', frac34: '¾', times: '×', divide: '÷',
+  plusmn: '±', ge: '≥', le: '≤', micro: 'µ', beta: 'β', alpha: 'α', gamma: 'γ', reg: '®', copy: '©',
+  trade: '™', euro: '€',
+};
+
+/**
+ * В части названий и составов из интернет-магазинов остались HTML-сущности: «&quot;EPICA&quot;»,
+ * «E575,&nbsp;E500». Показываем символы, а разбор состава получает нормальный текст.
+ * Незнакомую сущность оставляем как есть — лучше видимый «мусор», чем пропавший кусок текста.
+ */
+export function decodeEntities<T extends string | null>(text: T): T {
+  if (!text || !text.includes('&')) return text;
+  return text.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,7});/gi, (entity, code: string) => {
+    const name = code.toLowerCase();
+    if (name.startsWith('#')) {
+      const point = name.startsWith('#x') ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    }
+    return ENTITIES[name] ?? entity;
+  }) as T;
+}
 
 /** Строка базы → товар в том же виде, в каком его отдаёт Open Food Facts. */
 export function rowToProduct(row: ProductRow): CatalogProduct {
   const name: CatalogProduct['name'] = {};
-  if (row.name_ru) name.ru = row.name_ru;
-  if (row.name_kk) name.kk = row.name_kk;
-  if (row.name_en) name.en = row.name_en;
+  if (row.name_ru) name.ru = decodeEntities(row.name_ru);
+  if (row.name_kk) name.kk = decodeEntities(row.name_kk);
+  if (row.name_en) name.en = decodeEntities(row.name_en);
 
   return {
     barcode: row.barcode,
     name,
-    brand: row.brand,
-    quantity: row.quantity,
-    ingredientsText: row.ingredients_text,
+    brand: decodeEntities(row.brand),
+    quantity: decodeEntities(row.quantity),
+    ingredientsText: decodeEntities(row.ingredients_text),
     imageFrontUrl: row.image_front_url,
     allergenTags: tags(row.allergen_tags),
     traceTags: tags(row.trace_tags),
-    manufacturer: row.manufacturer,
-    categories: row.categories,
+    manufacturer: decodeEntities(row.manufacturer),
+    categories: decodeEntities(row.categories),
     ingredientsLang: row.ingredients_lang ?? 'und',
     nutriments: {
       energyKcal: row.energy_kcal_100g,

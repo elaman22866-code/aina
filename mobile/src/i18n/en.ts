@@ -61,7 +61,7 @@ export const en: Messages = {
   saveLocal: 'Save product',
   savingLocal: 'Saving…',
   composeLimited: 'The phone cannot read Cyrillic: complete or correct the ingredients by hand. To recognise such text automatically, add a Google Cloud Vision key in your profile.',
-  searchLocal: 'Searching saved and viewed products',
+  searchLocal: 'Searching the Kazakhstan product catalog and your products',
   searchByBarcode: 'Look up barcode {code}',
   visionTitle: 'Cyrillic text recognition',
   visionHint: 'On its own the phone reads only Latin text and E-numbers. To recognise Russian and Kazakh labels, enter your own Google Cloud Vision key (1,000 photos a month free). The label photo is sent only to Google.',

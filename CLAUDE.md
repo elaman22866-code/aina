@@ -46,6 +46,9 @@ nova_group, is_halal, halal_cert, on_kz_shelf, in_nkt, kz_relevance, image_front
 Metro отдаёт `.db` как ассет (`assetExts` в `metro.config.js`), `expo-sqlite` копирует его на устройство
 при первом запуске. Это работает в Expo Go.
 
+В названиях и составах из интернет-магазинов местами остались HTML-сущности (`&quot;`, `&nbsp;`, `&mdash;`):
+`rowToProduct` декодирует их (`decodeEntities`), чтобы и экран, и разбор состава видели нормальный текст.
+
 В веб-сборке SQLite нет модуля FTS5 (`no such module: fts5`): `catalog.ts` один раз ловит эту ошибку
 и дальше ищет через `LIKE` (`buildLikeSearchSql`). Поиск принимает термины `SearchTerms` — слова
 с вариантами, а FTS или LIKE из них собирает каталог. Тесты гоняют оба способа на настоящем каталоге.
@@ -90,6 +93,8 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 `npx expo export --platform ios` (и `web`) — быстрая проверка, что бандл собирается: ловит битые импорты,
 которых не видят `tsc` и jest.
+
+Ручная проверка на iPhone перед сдачей — `docs/checklist-iphone.md` (штрихкоды там — настоящие товары каталога).
 
 ## Договорённости
 

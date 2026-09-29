@@ -7,7 +7,22 @@ import path from 'node:path';
 import { answerLocally } from './assistant/local';
 import { openTestCatalog, testContext } from './assistant/test-support';
 import { createAssistantTools } from './assistant/tools';
-import { buildLikeSearchSql, ftsMatch, type ProductRow, termsOf } from './catalog-queries';
+import { buildLikeSearchSql, decodeEntities, ftsMatch, type ProductRow, rowToProduct, termsOf } from './catalog-queries';
+
+describe('HTML-сущности в текстах каталога', () => {
+  it('частые именованные и числовые', () => {
+    expect(decodeEntities('Йогурт с киви &quot;EPICA&quot;')).toBe('Йогурт с киви "EPICA"');
+    expect(decodeEntities('E575,&nbsp;E500ii &mdash; 2&sup2;')).toBe('E575, E500ii — 2²');
+    expect(decodeEntities('&laquo;Рахат&raquo; &#39;x&#39; &#x41;')).toBe("«Рахат» 'x' A");
+  });
+
+  it('пусто и без амперсанда — как есть; незнакомое — не трогаем', () => {
+    expect(decodeEntities(null)).toBeNull();
+    expect(decodeEntities('')).toBe('');
+    expect(decodeEntities('соль & перец')).toBe('соль & перец');
+    expect(decodeEntities('&zzz; &#99999999;')).toBe('&zzz; &#99999999;');
+  });
+});
 
 describe('термины поиска', () => {
   it('строка поиска — слово к слову', () => {
@@ -43,6 +58,17 @@ describeCatalog('поиск без FTS5 на настоящем каталоге
     const { sql, params } = buildLikeSearchSql(terms, filters, limit);
     return db.prepare(sql).all(...params) as ProductRow[];
   };
+
+  it('после чтения в названиях и составах не остаётся частых HTML-сущностей', () => {
+    const rows = db
+      .prepare("SELECT * FROM products WHERE name_ru LIKE '%&%;%' OR ingredients_text LIKE '%&%;%' OR brand LIKE '%&%;%'")
+      .all() as ProductRow[];
+    expect(rows.length).toBeGreaterThan(100);
+    for (const product of rows.map(rowToProduct)) {
+      const text = [product.name.ru, product.brand, product.ingredientsText].join(' ');
+      expect(text).not.toMatch(/&(quot|nbsp|mdash|ndash|laquo|raquo|lt|gt|#39);/);
+    }
+  });
 
   it('находит слово в начале названия и внутри него', () => {
     const rows = like([['шоколад']], {}, 30);

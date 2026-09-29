@@ -13,6 +13,7 @@ import type { Nutriments } from './types';
 import {
   buildLikeSearchSql,
   buildSearchSql,
+  decodeEntities,
   ftsMatch,
   type ProductRow,
   PRODUCT_BY_BARCODE_SQL,
@@ -129,8 +130,8 @@ export async function searchCatalog(
   const rows = await findRows(db, terms, filters, limit);
   return rows.map((row) => ({
     barcode: row.barcode,
-    name: row.name_ru ?? row.name_kk ?? row.name_en,
-    brand: row.brand,
+    name: decodeEntities(row.name_ru ?? row.name_kk ?? row.name_en),
+    brand: decodeEntities(row.brand),
     quantity: row.quantity,
     imageFrontUrl: row.image_front_url,
     nutriscore: row.nutriscore,
