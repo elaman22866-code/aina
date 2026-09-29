@@ -20,6 +20,7 @@ export type AuthErrorCode =
   | 'wrongCode'
   | 'codeExpired'
   | 'emailTaken'
+  | 'emailNotAllowed'
   | 'emailNotConfirmed'
   | 'tooManyRequests'
   | 'network'
@@ -41,12 +42,14 @@ export const isCode = (value: string) => new RegExp(`^\\d{${OTP_LENGTH}}$`).test
  *
  * Порядок проверок важен: общие слова «email» и «password» встречаются почти в каждом
  * сообщении, поэтому сначала распознаём частные случаи. Скажем, «Email rate limit exceeded» —
- * это «слишком часто», а не «неверная почта».
+ * это «слишком часто», а «Email address … not authorized» — встроенная почта Supabase, которая
+ * пишет только участникам проекта; ни то ни другое не «неверная почта».
  */
-export function authErrorCode(message: string, status?: number): AuthErrorCode {
+export function authErrorCode(message: string, status?: number, code?: string): AuthErrorCode {
   const text = message.toLowerCase();
   if (status === 429 || text.includes('rate limit') || text.includes('too many') || text.includes('for security purposes'))
     return 'tooManyRequests';
+  if (code === 'email_address_not_authorized' || text.includes('not authorized')) return 'emailNotAllowed';
   if (text.includes('network') || text.includes('failed to fetch')) return 'network';
   if (text.includes('already registered') || text.includes('already been registered')) return 'emailTaken';
   if (text.includes('invalid login credentials')) return 'wrongCredentials';
@@ -64,20 +67,25 @@ function client() {
   return supabase;
 }
 
-function fail(error: { message: string; status?: number }): never {
-  throw new AuthError(authErrorCode(error.message, error.status), error.message);
+function fail(error: { message: string; status?: number; code?: string }): never {
+  throw new AuthError(authErrorCode(error.message, error.status, error.code), error.message);
 }
 
 /**
  * Регистрация. Обычно письмо с кодом уходит сразу, а сессия появится после verifyCode —
  * тогда возвращается null. Если в Supabase выключено подтверждение почты, сессия приходит
  * сразу: экран кода тогда не нужен, код просто не придёт.
+ *
+ * Уже подтверждённую почту Supabase ошибкой не называет (чтобы не выдавать, кто
+ * зарегистрирован): отвечает пустышкой без identities и письма не шлёт. Без этой проверки
+ * экран кода ждал бы письмо, которого не будет.
  */
 export async function signUp(email: string, password: string): Promise<Session | null> {
   if (!isEmail(email)) throw new AuthError('invalidEmail');
   if (!isPasswordStrong(password)) throw new AuthError('weakPassword');
   const { data, error } = await client().auth.signUp({ email: email.trim(), password });
   if (error) fail(error);
+  if (data.user?.identities?.length === 0) throw new AuthError('emailTaken');
   return data.session;
 }
 

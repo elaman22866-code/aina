@@ -11,6 +11,7 @@ describe('authErrorCode', () => {
     ['Password should be at least 6 characters', 'weakPassword'],
     ['Unable to validate email address: invalid format', 'invalidEmail'],
     ['Email rate limit exceeded', 'tooManyRequests'],
+    ['Email address "a@b.kz" cannot be used as it is not authorized', 'emailNotAllowed'],
     ['For security purposes, you can only request this after 42 seconds', 'tooManyRequests'],
     ['Network request failed', 'network'],
     ['TypeError: Failed to fetch', 'network'],
@@ -23,6 +24,10 @@ describe('authErrorCode', () => {
 
   it('код 429 важнее текста: это «слишком часто», а не «неверная почта»', () => {
     expect(authErrorCode('Email link is invalid or has expired', 429)).toBe('tooManyRequests');
+  });
+
+  it('код ошибки Supabase надёжнее текста: чужой адрес для встроенной почты', () => {
+    expect(authErrorCode('Error sending confirmation email', 400, 'email_address_not_authorized')).toBe('emailNotAllowed');
   });
 
   it('регистр не важен', () => {

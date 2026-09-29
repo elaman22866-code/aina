@@ -3,7 +3,7 @@
 
 import { AuthError, currentSession, isGuest, onAuthChange, resendCode, setGuest, setPassword, signIn, signOut, signUp, verifyCode } from './auth';
 
-type Result = { data?: unknown; error: { message: string; status?: number } | null };
+type Result = { data?: unknown; error: { message: string; status?: number; code?: string } | null };
 
 const SESSION = { access_token: 'token', user: { id: 'user-1' } };
 
@@ -40,7 +40,10 @@ jest.mock('./secure-storage', () => ({
   deleteItemAsync: async (key: string) => void mockStore.delete(key),
 }));
 
-const failWith = (message: string, status?: number): Result => ({ data: { session: null }, error: { message, status } });
+const failWith = (message: string, status?: number, code?: string): Result => ({
+  data: { session: null },
+  error: { message, status, code },
+});
 
 async function codeOf(promise: Promise<unknown>) {
   try {
@@ -79,6 +82,29 @@ describe('регистрация', () => {
     expect(await codeOf(signUp('old@mail.kz', '12345678'))).toBe('emailTaken');
     mockClient!.auth.signUp.mockResolvedValueOnce(failWith('Email rate limit exceeded', 429));
     expect(await codeOf(signUp('new@mail.kz', '12345678'))).toBe('tooManyRequests');
+  });
+
+  it('новая почта: у пользователя есть identities — ждём код', async () => {
+    mockClient!.auth.signUp.mockResolvedValueOnce({
+      data: { session: null, user: { id: 'user-1', identities: [{ id: 'identity-1' }] } },
+      error: null,
+    });
+    expect(await signUp('new@mail.kz', '12345678')).toBeNull();
+  });
+
+  it('почта уже подтверждена: Supabase отвечает пустышкой и письма не шлёт — говорим «занята»', async () => {
+    mockClient!.auth.signUp.mockResolvedValueOnce({
+      data: { session: null, user: { id: 'obfuscated', identities: [] } },
+      error: null,
+    });
+    expect(await codeOf(signUp('old@mail.kz', '12345678'))).toBe('emailTaken');
+  });
+
+  it('встроенная почта Supabase не пишет на чужой адрес — так и говорим', async () => {
+    mockClient!.auth.signUp.mockResolvedValueOnce(
+      failWith('Email address "friend@mail.kz" cannot be used as it is not authorized', 400, 'email_address_not_authorized'),
+    );
+    expect(await codeOf(signUp('friend@mail.kz', '12345678'))).toBe('emailNotAllowed');
   });
 });
 

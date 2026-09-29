@@ -57,7 +57,11 @@ export function SignUpScreen() {
       />
       <ErrorText code={error} />
       <Button title={t('signUpAction')} onPress={submit} loading={busy} disabled={!email.trim() || !password} />
-      <Pressable accessibilityRole="button" onPress={() => router.replace('/sign-in')} style={styles.link}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.replace({ pathname: '/sign-in', params: { email: email.trim() } })}
+        style={styles.link}
+      >
         <Text style={[styles.linkText, { color: palette.accent }]}>{t('haveAccount')}</Text>
       </Pressable>
     </AuthScreen>
