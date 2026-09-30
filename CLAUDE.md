@@ -19,10 +19,10 @@
 
 | таблица | что в ней |
 |---|---|
-| `products` | 37 430 товаров со штрихкодом; 13 018 с составом; 6 414 с отметкой «на полке РК» (`on_kz_shelf`) |
+| `products` | 39 391 товар со штрихкодом; 14 914 с составом; 8 168 с отметкой «на полке РК» (`on_kz_shelf`) |
 | `product_additives`, `product_allergens` | E-добавки и аллергены по штрихкоду |
 | `retail_products` | 82 тыс. карточек из магазинов (Arbuz, Galmart, ВкусВилл, METRO) — с составом, но часто без штрихкода |
-| `retail_matches` | привязка карточек магазинов к штрихкодам: `auto` (≥0.78, влито в `products`) и `review` (на проверку) |
+| `retail_matches` | привязка карточек магазинов к штрихкодам: `auto` (≥0.78) и `verified` (подтверждено `verify_matches.py`) влиты в `products`, `rejected` — отклонено, `review` — подтвердить нечем |
 | `barcode_names`, `nkt_products` | справочники штрихкод → название (catalog.app, Национальный каталог РК) |
 
 Главные поля `products`: `barcode, name, name_ru, name_kk, brand, manufacturer, countries, categories,
@@ -34,8 +34,8 @@ nova_group, is_halal, halal_cert, on_kz_shelf, in_nkt, kz_relevance, image_front
 Как данные попадают в приложение:
 
 1. **Офлайн-каталог** `mobile/assets/catalog.db` — SQLite с полнотекстовым поиском (FTS5):
-   все 13 018 товаров с составом, добавки, аллергены, пищевая ценность, Nutri-Score, NOVA, халал,
-   отметка «на полке РК». 17,6 МБ. Собирается `npm run catalog` (из `mobile/`), рядом пишется
+   все 14 914 товаров с составом, добавки, аллергены, пищевая ценность, Nutri-Score, NOVA, халал,
+   отметка «на полке РК». 19,9 МБ. Собирается `npm run catalog` (из `mobile/`), рядом пишется
    `catalog-version.json` — по нему приложение решает, перекопировать ли ассет. В git не хранится.
    Читает его `src/lib/catalog.ts`, запросы и разбор строк — в `src/lib/catalog-queries.ts`.
    Старый формат JSON остался как `--format json` и приложением больше не используется.
@@ -58,8 +58,13 @@ Metro отдаёт `.db` как ассет (`assetExts` в `metro.config.js`), `
 - Запуск для Expo Go: `npx expo start` (из `mobile/`). **Не** `npm start` — там `--dev-client` для своей сборки.
 - С сентября 2026 Expo Go на iPhone требует входа одним аккаунтом Expo в двух местах:
   `npx expo login` в терминале и тот же аккаунт в самом Expo Go (аватар справа вверху).
+  Сервер кладёт имя вошедшего в манифест (`extra.expoGo.username`), Expo Go его сверяет.
+  `npx expo login --browser` на Windows падает (ссылку с `&` открывает `cmd start` без кавычек):
+  запускать с `BROWSER=none` и открыть ссылку из вывода вручную.
 - Телефон и компьютер в одной Wi-Fi сети. Если не открывается (брандмауэр Windows, «общественная» сеть) —
-  `npx expo start --tunnel` (`@expo/ngrok` уже в devDependencies).
+  `npx expo start --tunnel` (`@expo/ngrok` уже в devDependencies). Если сеть блокирует ngrok
+  («ngrok tunnel took too long to connect») — свой туннель Expo: `EXPO_UNSTABLE_TUNNEL_V2=1` и `--tunnel`
+  (нужен вход в аккаунт, адрес `*.on.expo.app`; так Expo Go открылся 30.09.2026).
 - **Никаких новых сторонних нативных модулей** — в Expo Go есть только модули Expo SDK, иначе приложение
   перестанет открываться. Единственное исключение — `expo-text-extractor` (OCR), он подключается лениво
   в `src/lib/ocr.ts` за проверкой `IS_EXPO_GO` и в Expo Go просто не используется. Так же делай с любым
@@ -133,6 +138,8 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 ## Что известно как незакрытое
 
-- 49 283 сомнительных привязки в `../kz-food-db/output/matches_review.csv` ждут ручной проверки.
+- 15 641 привязка в `../kz-food-db/output/matches_review.csv` осталась без подтверждения: у штрихкода нет
+  бренда или фасовки («Творог», «Молоко 3.2%»). Остальные 33 642 из 49 283 перепроверены `verify_matches.py`
+  правилами и ручным разбором магазинов РК (решения — `../kz-food-db/data/match_decisions.csv`).
 - Выгрузка Национального каталога РК (`../kz-food-db/RUN_NKT_EXPORT.cmd`) не настроена — упирается в вход.
-- Nutri-Score есть только у 566 товаров, NOVA у 3 505, халал у 133 — плашки показываем по наличию данных.
+- Nutri-Score есть только у 567 товаров, NOVA у 3 507, халал у 137 — плашки показываем по наличию данных.
