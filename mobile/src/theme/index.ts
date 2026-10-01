@@ -11,8 +11,10 @@ export {
   RISK_COLORS,
   usePalette,
 } from './colors';
+export { mixColors } from './mix';
 export { motion } from './motion';
 export { radius } from './radius';
+export { REGISTRY_HERO, type RegistryColors, useRegistryColors } from './registry-colors';
 export { shadows } from './shadows';
 export { spacing, TOUCH_TARGET } from './spacing';
-export { type TextVariant, typography } from './typography';
+export { fonts, type TextVariant, typography } from './typography';

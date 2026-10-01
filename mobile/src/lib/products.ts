@@ -91,13 +91,14 @@ export async function searchProducts(query: string, lang: Lang): Promise<{ items
   for (const found of await searchCatalog(query, {}, 30)) {
     if (seen.has(found.barcode)) continue;
     // Оценку не показываем, пока не разобран состав: она считается при открытии карточки.
+    // null, а не 'unknown': серая точка значила бы «данных мало», а их просто ещё не смотрели.
     items.push({
       id: `off:${found.barcode}`,
       barcode: found.barcode,
       name: found.name,
       brand: found.brand,
       score: null,
-      overall: 'unknown',
+      overall: null,
     });
   }
   return { items, offline: SERVER_ENABLED };

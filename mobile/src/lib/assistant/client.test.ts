@@ -54,7 +54,13 @@ describe('цикл с инструментами', () => {
     expect(run).toHaveBeenCalledWith('search_products', SEARCH_CALL.input);
     expect(requests).toHaveLength(2);
     expect(requests[0].messages).toEqual([{ role: 'user', text: 'Шоколад без пальмового масла' }]);
-    expect(requests[0].tools.map((t) => t.name)).toEqual(['search_products', 'get_product', 'explain_additive', 'compare_products']);
+    expect(requests[0].tools.map((t) => t.name)).toEqual([
+      'search_products',
+      'get_product',
+      'explain_additive',
+      'compare_products',
+      'check_violations_registry',
+    ]);
     expect(requests[1].messages).toEqual([
       { role: 'user', text: 'Шоколад без пальмового масла' },
       expect.objectContaining({ role: 'assistant', calls: [SEARCH_CALL] }),

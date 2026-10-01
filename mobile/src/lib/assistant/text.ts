@@ -5,6 +5,7 @@
 import type { Lang } from '@/constants';
 import { en } from '@/i18n/en';
 import { kk } from '@/i18n/kk';
+import { pluralIndex } from '@/i18n/plural';
 import { type Messages, ru } from '@/i18n/ru';
 
 const TABLES: Record<Lang, Messages> = { ru, kk, en };
@@ -17,4 +18,10 @@ export function tr(lang: Lang, key: MessageKey, params?: Record<string, string |
     text = text.replaceAll(`{${name}}`, String(value));
   }
   return text;
+}
+
+/** Число со словом в нужной форме: формы в сообщении через «|», как у translateCount в src/i18n. */
+export function trCount(lang: Lang, key: MessageKey, count: number, shown: string = String(count)): string {
+  const forms = tr(lang, key, { count: shown }).split('|');
+  return forms[Math.min(pluralIndex(lang, count), forms.length - 1)];
 }

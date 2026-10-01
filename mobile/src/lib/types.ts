@@ -66,6 +66,8 @@ export type CatalogFacts = {
   isHalal: boolean;
   halalCert: string | null;
   onKzShelf: boolean;
+  /** Производитель из каталога; в карточках, сохранённых до его появления, поля нет */
+  manufacturer?: string | null;
 };
 
 export type Analysis = {
@@ -107,7 +109,8 @@ export type ProductSummary = {
   name: string | null;
   brand: string | null;
   score: number | null;
-  overall: Risk;
+  /** null — состав ещё не разобран (товар каталога в поиске): оценка появится в карточке */
+  overall: Risk | null;
 };
 
 export type DictionaryEntry = {

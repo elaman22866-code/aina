@@ -4,7 +4,7 @@
 import { normalizeText } from '../analysis/text';
 import { readIngredients } from '../fit';
 import { openTestCatalog, testContext } from './test-support';
-import { createAssistantTools, readSearchArgs } from './tools';
+import { createAssistantTools, readSearchArgs, TOOL_SPECS } from './tools';
 
 const catalog = openTestCatalog();
 const describeCatalog = catalog ? describe : describe.skip;
@@ -126,6 +126,43 @@ describeCatalog('инструменты ассистента', () => {
     expect(json.products).toHaveLength(2);
     expect(json.not_found).toEqual(['0000000000000']);
     expect(products).toHaveLength(2);
+  });
+
+  it('реестр нарушений: по названию, по штрихкоду и самые частые нарушители', async () => {
+    const { json } = await run('check_violations_registry', { producer: 'Масло-Дел' });
+    expect(json.in_registry).toBe(true);
+    expect(json.producers[0]).toMatchObject({
+      producer: 'ТОО «Масло-Дел» (Казахстан)',
+      records: 140,
+      records_by_year: { 2025: 112, 2026: 28 },
+      repeat_offender: true,
+    });
+    expect(json.note).toMatch(/NAME only/);
+
+    // Товар Брестского мясокомбината: совпадает название производителя — с оговоркой.
+    const byBarcode = await run('check_violations_registry', { barcode: '4813186011434' });
+    expect(byBarcode.json).toMatchObject({ in_registry: true, producers: [{ producer: 'Брестский мясокомбинат', records: 9 }] });
+    expect(byBarcode.products).toHaveLength(1);
+
+    const top = await run('check_violations_registry', {});
+    expect(top.json.top_producers).toHaveLength(5);
+    expect(top.json.top_producers[0].producer).toBe('ТОО «Масло-Дел» (Казахстан)');
+    expect(top.json.repeat_offenders_total).toBe(148);
+
+    const missing = await run('check_violations_registry', { producer: 'Кракозябра' });
+    expect(missing.json).toMatchObject({ in_registry: false });
+  });
+
+  it('у товара без готовой NOVA — оценка по составу с пометкой', async () => {
+    const { json } = await run('search_products', { query: 'колбаса', limit: 10 });
+    const estimated = json.products.filter((p: { nova_estimated_from_ingredients?: boolean }) => p.nova_estimated_from_ingredients);
+    expect(estimated.length).toBeGreaterThan(0);
+    expect(estimated.every((p: { nova?: number }) => [1, 2, 3, 4].includes(p.nova!))).toBe(true);
+  });
+
+  it('инструменты помещаются в лимиты функции (не больше 8 и 24 КБ)', () => {
+    expect(TOOL_SPECS.length).toBeLessThanOrEqual(8);
+    expect(JSON.stringify(TOOL_SPECS).length).toBeLessThan(24 * 1024);
   });
 
   it('ошибки аргументов — ответ с isError, а не исключение', async () => {

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { NovaBadge, NutriScoreBadge } from '@/components/pill';
@@ -8,8 +9,21 @@ import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
 import { HIGH_PER_100G } from '@/lib/fit';
 import { formatNumber } from '@/lib/format';
-import type { CatalogFacts, Nutriments } from '@/lib/types';
+import { estimateNova } from '@/lib/nova';
+import type { Nutriments, ProductCard } from '@/lib/types';
 import { RISK_COLORS, spacing } from '@/theme';
+
+/** Без этих значений Nutri-Score не посчитать; клетчатка и доля фруктов необязательны. */
+const NUTRISCORE_NEEDS: { key: keyof Nutriments; label: keyof Messages }[] = [
+  { key: 'energyKcal', label: 'nutrientNameEnergy' },
+  { key: 'sugars', label: 'nutrientNameSugars' },
+  { key: 'saturatedFat', label: 'nutrientNameSaturatedFat' },
+  { key: 'salt', label: 'nutrientNameSalt' },
+  { key: 'proteins', label: 'nutrientNameProteins' },
+];
+
+/** Сколько признаков переработки называть: дальше список только мешает читать. */
+const SHOWN_SIGNS = 4;
 
 // Порядок как на упаковке: калорийность, жиры, углеводы, белки, соль.
 const ROWS: { key: keyof Nutriments; label: keyof Messages; unit: 'kcal' | 'g'; indent?: boolean }[] = [
@@ -23,12 +37,24 @@ const ROWS: { key: keyof Nutriments; label: keyof Messages; unit: 'kcal' | 'g'; 
   { key: 'salt', label: 'nutrientSalt', unit: 'g' },
 ];
 
-/** Вкладка «Здоровье»: Nutri-Score, степень переработки и таблица на 100 г. */
-export function HealthTab({ facts }: { facts?: CatalogFacts }) {
+/**
+ * Вкладка «Здоровье»: Nutri-Score, степень переработки и таблица на 100 г.
+ * Готовая NOVA от Open Food Facts есть у четверти товаров каталога; у остальных группу оцениваем
+ * по составу (src/lib/nova.ts) и прямо пишем, что это оценка и по каким признакам.
+ */
+export function HealthTab({ card }: { card: ProductCard }) {
   const t = useT();
   const { profile } = useProfile();
+  const facts = card.facts;
   const nutriments = facts?.nutriments ?? null;
   const filled = nutriments ? ROWS.filter((row) => nutriments[row.key] != null) : [];
+  const estimate = useMemo(
+    () => (facts?.novaGroup ? null : estimateNova(card.ingredients, card.classification.coverage)),
+    [facts?.novaGroup, card.ingredients, card.classification.coverage],
+  );
+  const novaGroup = facts?.novaGroup ?? estimate?.group ?? null;
+  const missingForScore = NUTRISCORE_NEEDS.filter((need) => nutriments?.[need.key] == null);
+  const signs = estimate?.markers.slice(0, SHOWN_SIGNS).join(', ');
   // Единицы измерения тоже переводятся: в казахском это «ккал» и «г» кириллицей, в английском — kcal и g.
   const value = (amount: number | null, unit: 'kcal' | 'g') =>
     amount == null
@@ -47,22 +73,47 @@ export function HealthTab({ facts }: { facts?: CatalogFacts }) {
             </ThemedText>
           </View>
         ) : (
-          // Nutri-Score есть у малой части товаров — говорим об этом прямо, а не рисуем пустую плашку.
-          <ThemedText tone="muted">{t('nutriscoreMissing')}</ThemedText>
+          // Nutri-Score есть у малой части товаров: магазины публикуют только КБЖУ, а без сахара,
+          // насыщенных жиров и соли честно его не посчитать. Говорим, чего именно не хватает.
+          <View style={styles.note}>
+            <ThemedText tone="muted">{t('nutriscoreMissing')}</ThemedText>
+            {missingForScore.length ? (
+              <ThemedText variant="footnote" tone="muted">
+                {missingForScore.length === NUTRISCORE_NEEDS.length
+                  ? t('nutriscoreNeedAll')
+                  : t('nutriscoreNeed', { fields: missingForScore.map((need) => t(need.label)).join(', ') })}
+              </ThemedText>
+            ) : null}
+          </View>
         )}
       </Card>
 
       <Card>
         <SectionTitle>{t('novaTitle')}</SectionTitle>
-        {facts?.novaGroup ? (
-          <View style={styles.badgeRow}>
-            <NovaBadge group={facts.novaGroup} />
-            <ThemedText variant="callout" style={styles.badgeText}>
-              {t(`nova${facts.novaGroup}` as 'nova1')}
-            </ThemedText>
+        {novaGroup ? (
+          <View style={styles.note}>
+            <View style={styles.badgeRow}>
+              <NovaBadge group={novaGroup} />
+              <ThemedText variant="callout" style={styles.badgeText}>
+                {t(`nova${novaGroup}` as 'nova1')}
+              </ThemedText>
+            </View>
+            {estimate ? (
+              <ThemedText variant="footnote" tone="muted">
+                {t('novaEstimated')}
+                {signs
+                  ? `. ${t(estimate.group === 4 ? 'novaSignsUltra' : 'novaSignsProcessed', { markers: signs })}`
+                  : ''}
+              </ThemedText>
+            ) : null}
           </View>
         ) : (
-          <ThemedText tone="muted">{t('novaMissing')}</ThemedText>
+          <View style={styles.note}>
+            <ThemedText tone="muted">{t('novaMissing')}</ThemedText>
+            <ThemedText variant="footnote" tone="muted">
+              {t('novaMissingReason')}
+            </ThemedText>
+          </View>
         )}
       </Card>
 
@@ -101,6 +152,7 @@ function high(key: keyof Nutriments, amount: number | null): boolean {
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  note: { gap: spacing.sm },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   badgeText: { flex: 1 },
   dot: { width: 10, height: 10, borderRadius: 5 },

@@ -16,6 +16,17 @@ import type { CatalogProduct } from '../catalog';
 import type { SearchFilters, SearchTerms } from '../catalog-queries';
 import { basisOf, type Fit, fitFor, type FitProfile, HIGH_PER_100G, readIngredients } from '../fit';
 import { fitReasonText } from '../fit-text';
+import { estimateNova } from '../nova';
+import {
+  findProducers,
+  producerName,
+  type ProducerSummary,
+  producerSummary,
+  repeatOffenderCount,
+  searchProducers,
+  topProducers,
+  YEARS,
+} from '../registry';
 import type { DictionaryExport, ProductCard } from '../types';
 import type { ToolSpec } from './protocol';
 import { additiveMatches, productTerms, type Resolved, TermResolver, withImplied } from './resolve';
@@ -144,6 +155,22 @@ export const TOOL_SPECS: ToolSpec[] = [
         barcodes: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 4 },
       },
       required: ['barcodes'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'check_violations_registry',
+    description:
+      "Kazakhstan's registry of non-compliant food products (2025: 12 months, 2026: January-August; 3,793 records). " +
+      "Give a producer name, or a barcode to check that product's producer and brand, or nothing to get the producers with the most records. " +
+      'Returns producers with records per year, dangerous violations (microbiology, safety, counterfeit) and whether they are repeat offenders (3+ records in one year). ' +
+      'Matching is by producer NAME only: never say that a particular product was found non-compliant.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        producer: { type: 'string', description: 'Producer name as on the package, e.g. "Масло-Дел".' },
+        barcode: { type: 'string', description: "Barcode of a product to check its producer and brand." },
+      },
       additionalProperties: false,
     },
   },
@@ -295,6 +322,8 @@ export function createAssistantTools(ctx: ToolContext) {
 
   function briefJson(item: ProductCard) {
     const facts = item.facts;
+    // Нет готовой NOVA — оценка по составу, как на карточке; модели помечаем, что это оценка.
+    const estimate = facts?.novaGroup ? null : estimateNova(item.ingredients, item.classification.coverage);
     return compact({
       barcode: item.barcode,
       name: item.name,
@@ -303,7 +332,8 @@ export function createAssistantTools(ctx: ToolContext) {
       rating: item.classification.overall,
       score: item.classification.score,
       nutriscore: facts?.nutriscore?.toUpperCase(),
-      nova: facts?.novaGroup,
+      nova: facts?.novaGroup ?? estimate?.group,
+      nova_estimated_from_ingredients: estimate ? true : undefined,
       halal: facts?.isHalal || undefined,
       on_kz_shelf: facts?.onKzShelf || undefined,
       sugars_g: facts?.nutriments?.sugars,
@@ -438,6 +468,37 @@ export function createAssistantTools(ctx: ToolContext) {
           found.map((p) => p.card),
         );
       }
+      case 'check_violations_registry': {
+        const NOTE = 'Matched by producer or brand NAME only; this does not mean this exact product was non-compliant.';
+        const barcode = input.barcode != null ? barcodeOf(input.barcode) : '';
+        if (barcode) {
+          const product = await getProduct(barcode);
+          if (!product) return result({ found: false, barcode });
+          const hits = summariesOf(findProducers(product.card.brand, product.card.facts?.manufacturer));
+          return result(
+            compact({
+              product: product.card.name,
+              in_registry: hits.length > 0,
+              producers: hits.map(registryJson),
+              note: hits.length ? NOTE : undefined,
+            }),
+            [product.card],
+          );
+        }
+        const producer = str(input.producer, 120);
+        if (producer) {
+          const hits = searchProducers(producer);
+          return result(
+            compact({
+              query: producer,
+              in_registry: hits.length > 0,
+              producers: hits.map(registryJson),
+              note: hits.length ? NOTE : 'No producer with this name. The registry lists producers, not brands.',
+            }),
+          );
+        }
+        return result({ top_producers: topProducers(5).map(registryJson), repeat_offenders_total: repeatOffenderCount() });
+      }
       default:
         return result({ error: `Unknown tool ${name}` }, [], true);
     }
@@ -447,6 +508,24 @@ export function createAssistantTools(ctx: ToolContext) {
 }
 
 export type AssistantTools = ReturnType<typeof createAssistantTools>;
+
+function summariesOf(ids: number[]): ProducerSummary[] {
+  return ids.flatMap((id) => {
+    const summary = producerSummary(id);
+    return summary ? [summary] : [];
+  });
+}
+
+/** Производитель реестра для модели: записи по годам, опасные, злостный ли. */
+function registryJson(summary: ProducerSummary) {
+  return compact({
+    producer: producerName(summary.id),
+    records: summary.records,
+    records_by_year: Object.fromEntries(YEARS.map((year) => [year, summary.byYear[year] ?? 0])),
+    dangerous: summary.dangerous || undefined,
+    repeat_offender: summary.repeatOffender || undefined,
+  });
+}
 
 /** Без пустых полей: каждое лишнее «null» в ответе инструмента — это токены и повод для домыслов. */
 function compact<T extends Record<string, unknown>>(value: T): Partial<T> {

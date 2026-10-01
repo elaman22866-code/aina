@@ -1,8 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { RiskDot } from '@/components/score-badge';
+import { RiskDot, riskLabelKey } from '@/components/score-badge';
 import { TabBar } from '@/components/tabs';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState } from '@/components/ui';
@@ -18,7 +19,10 @@ import { spacing, usePalette } from '@/theme';
 
 type Tab = 'scans' | 'favorites';
 
-/** Просмотренное и сохранённое. Оба списка живут на телефоне и работают без сети. */
+/**
+ * Просмотренное и сохранённое. Оба списка живут на телефоне и работают без сети.
+ * Своей вкладки у них нет: это то, что видно во вкладке «Поиск», пока строка поиска пуста.
+ */
 export function ListsScreen() {
   const t = useT();
   const palette = usePalette();
@@ -76,11 +80,11 @@ function ScanList({
 
   return (
     <FlatList
-      data={scans}
+      data={latestPerProduct(scans)}
       keyExtractor={(s) => s.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       renderItem={({ item }) => (
-        <Row
+        <ProductRow
           risk={item.risk ?? 'unknown'}
           name={item.name ?? item.barcode ?? '—'}
           subtitle={
@@ -116,7 +120,7 @@ function FavoriteList({ favorites, onChanged }: { favorites: FavoriteRow[]; onCh
       keyExtractor={(f) => f.barcode}
       refreshControl={<RefreshControl refreshing={false} onRefresh={onChanged} />}
       renderItem={({ item }) => (
-        <Row
+        <ProductRow
           risk={item.risk ?? 'unknown'}
           name={item.name ?? item.barcode}
           subtitle={formatDateTime(new Date(item.added_at), profile.lang)}
@@ -128,46 +132,69 @@ function FavoriteList({ favorites, onChanged }: { favorites: FavoriteRow[]; onCh
   );
 }
 
-function Row({
+/**
+ * Строка товара в списках и в результатах поиска: светофор, название, подпись и оценка.
+ * Цвет точки дублирует подпись оценки для экранного диктора — цвет не единственный носитель.
+ * `risk: null` — товар ещё не оценивали: точки нет, место под неё остаётся, строки не пляшут.
+ */
+export function ProductRow({
   risk,
   name,
   subtitle,
   score,
   onPress,
 }: {
-  risk: Risk;
+  risk: Risk | null;
   name: string;
   subtitle: string;
   score: number | null;
   onPress: () => void;
 }) {
+  const t = useT();
   const palette = usePalette();
+  const verdict = risk ? `. ${t(riskLabelKey(risk))}` : '';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${subtitle}${score != null ? `, ${score}` : ''}`}
+      accessibilityLabel={`${name}, ${subtitle}${verdict}${score != null ? `, ${t('fitScore', { score })}` : ''}`}
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderBottomColor: palette.border },
       ]}
       onPress={onPress}
     >
-      <RiskDot risk={risk} size={16} />
+      {risk ? <RiskDot risk={risk} size={14} /> : <View style={styles.noDot} />}
       <View style={styles.body}>
-        <ThemedText variant="callout" numberOfLines={1}>
+        <ThemedText variant="callout" numberOfLines={2}>
           {name}
         </ThemedText>
-        <ThemedText variant="footnote" tone="muted">
+        <ThemedText variant="footnote" tone="muted" numberOfLines={1}>
           {subtitle}
         </ThemedText>
       </View>
       {score != null ? (
-        <ThemedText variant="title3" style={styles.score}>
+        <ThemedText variant="headline" style={styles.score}>
           {score}
         </ThemedText>
       ) : null}
+      <Ionicons name="chevron-forward" size={18} color={palette.muted} />
     </Pressable>
   );
+}
+
+/**
+ * История показывает товар один раз — последним открытием: пять строк одной и той же сгущёнки
+ * подряд — шум. Записи сканов в базе не трогаем, меняется только показ.
+ * Список уже отсортирован от новых к старым, поэтому первое вхождение — последнее открытие.
+ */
+function latestPerProduct(scans: ScanRecord[]): ScanRecord[] {
+  const seen = new Set<string>();
+  return scans.filter((scan) => {
+    const key = scan.barcode ?? scan.product_id ?? scan.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function open(productId: string | null, barcode: string | null) {
@@ -187,5 +214,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   body: { flex: 1, gap: 2 },
+  noDot: { width: 14 },
   score: { fontVariant: ['tabular-nums'] },
 });

@@ -6,13 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
-import type { MessageKey } from '@/lib/assistant/text';
+import { SUGGESTIONS } from '@/lib/assistant/suggestions';
 import { radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
 
 import { ChatMessage } from './message';
 import { type ChatItem, useAssistantChat } from './use-chat';
 
-const CHIPS: MessageKey[] = ['asstChip1', 'asstChip2', 'asstChip3', 'asstChip4'];
 const MAX_QUESTION = 500;
 
 // react-native-web не знает submitBehavior: Enter в многострочном поле отправляет вопрос только
@@ -85,23 +84,30 @@ export function AssistantScreen() {
             <ThemedText variant="subhead" tone="muted" style={styles.center}>
               {t('asstEmptyText')}
             </ThemedText>
-            <View style={styles.chips}>
-              {CHIPS.map((key) => (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  onPress={() => submit(t(key))}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    { borderColor: palette.border, backgroundColor: pressed ? palette.surfaceAlt : palette.surface },
-                  ]}
-                >
-                  <ThemedText variant="subhead" color={palette.accent}>
-                    {t(key)}
-                  </ThemedText>
-                </Pressable>
-              ))}
-            </View>
+            {SUGGESTIONS.map((group) => (
+              <View key={group.title} style={styles.group}>
+                <ThemedText variant="section" tone="muted">
+                  {t(group.title)}
+                </ThemedText>
+                <View style={styles.chips}>
+                  {group.questions.map((key) => (
+                    <Pressable
+                      key={key}
+                      accessibilityRole="button"
+                      onPress={() => submit(t(key))}
+                      style={({ pressed }) => [
+                        styles.chip,
+                        { borderColor: palette.border, backgroundColor: pressed ? palette.surfaceAlt : palette.surface },
+                      ]}
+                    >
+                      <ThemedText variant="subhead" color={palette.accent}>
+                        {t(key)}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ))}
           </View>
         }
         ListFooterComponent={
@@ -146,11 +152,13 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, padding: spacing.lg, gap: spacing.md },
   intro: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   center: { textAlign: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  group: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
     minHeight: TOUCH_TARGET,
     justifyContent: 'center',
   },

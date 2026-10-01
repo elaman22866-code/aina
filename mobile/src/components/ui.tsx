@@ -100,7 +100,10 @@ export function CenteredState({ title, text, children }: { title?: string; text?
   );
 }
 
-/** Пусто — но не пугающе: значок, объяснение почему пусто и что можно сделать. */
+/**
+ * Пусто — но не пугающе: значок, объяснение почему пусто и что можно сделать.
+ * Значок сверху, в мягком круге: глаз сначала узнаёт, о чём экран, потом читает.
+ */
 export function EmptyState({
   icon = 'file-tray-outline',
   title,
@@ -114,10 +117,22 @@ export function EmptyState({
 }) {
   const palette = usePalette();
   return (
-    <CenteredState title={title} text={text}>
-      <Ionicons name={icon} size={48} color={palette.muted} style={styles.emptyIcon} />
-      {action ? <Button title={action.title} variant="secondary" onPress={action.onPress} /> : null}
-    </CenteredState>
+    <View style={[styles.centered, { backgroundColor: palette.background }]}>
+      <View style={[styles.emptyIcon, { backgroundColor: palette.surfaceAlt }]} importantForAccessibility="no-hide-descendants">
+        <Ionicons name={icon} size={30} color={palette.accent} />
+      </View>
+      <View style={styles.emptyText}>
+        <ThemedText variant="title3" style={styles.center}>
+          {title}
+        </ThemedText>
+        {text ? (
+          <ThemedText variant="subhead" tone="muted" style={styles.center}>
+            {text}
+          </ThemedText>
+        ) : null}
+      </View>
+      {action ? <Button title={action.title} variant="secondary" size="sm" onPress={action.onPress} /> : null}
+    </View>
   );
 }
 
@@ -135,17 +150,29 @@ export function Loading({ label }: { label?: string }) {
   );
 }
 
+/**
+ * Переключатель из нескольких вариантов.
+ * `overlay` — поверх камеры: тёмная подложка в обеих темах. `surface` — внутри карточки:
+ * светлая дорожка из палитры и выбранный вариант «приподнят», как системный segmented control.
+ */
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  tone = 'overlay',
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  tone?: 'overlay' | 'surface';
 }) {
+  const palette = usePalette();
+  const surface = tone === 'surface';
   return (
-    <View style={styles.segmented} accessibilityRole="tablist">
+    <View
+      style={[styles.segmented, surface && { backgroundColor: palette.surfaceAlt, borderRadius: radius.md }]}
+      accessibilityRole="tablist"
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -154,9 +181,22 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.segment, active && styles.segmentActive]}
+            style={[
+              styles.segment,
+              surface && styles.segmentSurface,
+              active && (surface ? [shadows.card, { backgroundColor: palette.surface }] : styles.segmentActive),
+            ]}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{option.label}</Text>
+            <Text
+              maxFontSizeMultiplier={1.6}
+              style={[
+                styles.segmentText,
+                active && styles.segmentTextActive,
+                surface && { color: active ? palette.text : palette.muted },
+              ]}
+            >
+              {option.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -179,11 +219,14 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.lg, gap: spacing.md },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   center: { textAlign: 'center' },
-  emptyIcon: { opacity: 0.8 },
+  emptyIcon: { width: 64, height: 64, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  emptyText: { gap: spacing.xs, maxWidth: 320 },
   // Переключатель поверх камеры — тёмная полупрозрачная подложка в обеих темах.
   segmented: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: radius.lg, padding: 4 },
   segment: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radius.lg },
   segmentActive: { backgroundColor: '#FFFFFF' },
-  segmentText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  // Внутри карточки варианты делят дорожку поровну, как системный переключатель.
+  segmentSurface: { flex: 1, alignItems: 'center', borderRadius: radius.sm },
+  segmentText: { ...typography.subhead, color: '#FFFFFF', fontWeight: '600' },
   segmentTextActive: { color: '#13201B' },
 });

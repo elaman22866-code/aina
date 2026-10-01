@@ -1,10 +1,48 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RiskDot } from '@/components/score-badge';
-import { useT } from '@/i18n';
+import type { Risk } from '@/constants';
+import { type Messages, useT } from '@/i18n';
+import { ingredientTitle, riskCounts } from '@/lib/ingredient-summary';
 import type { Ingredient } from '@/lib/types';
 import { RISK_COLORS, spacing, usePalette } from '@/theme';
+
+import { ThemedText } from './themed-text';
+
+const LEGEND: { risk: Risk; label: keyof Messages }[] = [
+  { risk: 'red', label: 'legendRed' },
+  { risk: 'yellow', label: 'legendYellow' },
+  { risk: 'green', label: 'legendGreen' },
+  { risk: 'unknown', label: 'legendUnknown' },
+];
+
+/**
+ * Легенда над списком: что значит цвет точки и сколько таких строк. Без неё точки — единственный
+ * носитель смысла, а цвет никогда не должен быть единственным (см. src/theme/colors.ts).
+ */
+export function RiskLegend({ items }: { items: Ingredient[] }) {
+  const t = useT();
+  const palette = usePalette();
+  const counts = riskCounts(items);
+  const shown = LEGEND.filter((entry) => counts[entry.risk] > 0);
+  if (!shown.length) return null;
+
+  return (
+    <View style={styles.legend}>
+      {shown.map(({ risk, label }) => (
+        <View key={risk} style={styles.legendItem}>
+          <RiskDot risk={risk} size={10} />
+          <ThemedText variant="footnote" tone="muted">
+            {`${t(label)} `}
+            <Text style={[styles.legendCount, { color: palette.text }]}>{counts[risk]}</Text>
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /**
  * Дерево ингредиентов с цветовой разметкой.
@@ -48,20 +86,22 @@ function IngredientRow({
   const [open, setOpen] = useState(!onSelect && risk === 'red');
   const press = onSelect ? () => onSelect(item) : () => setOpen((v) => !v);
 
-  const title = item.match?.kind === 'additive' ? `${item.match.key} · ${item.match.name}` : (item.match?.name ?? item.name);
-
   return (
     <View>
       <Pressable
         onPress={openable ? press : undefined}
-        style={[styles.row, { borderBottomColor: palette.border }]}
+        style={({ pressed }) => [
+          styles.row,
+          { borderBottomColor: palette.border },
+          pressed && openable && { backgroundColor: palette.surfaceAlt },
+        ]}
         accessibilityRole={openable ? 'button' : undefined}
         accessibilityState={onSelect || !expandable ? undefined : { expanded: open }}
       >
         <View style={styles.dot}>{risk ? <RiskDot risk={risk} /> : null}</View>
         <View style={styles.body}>
           <Text style={[styles.title, { color: palette.text }, !item.match && styles.unknown]}>
-            {capitalize(title)}
+            {ingredientTitle(item)}
             {item.percent != null ? <Text style={{ color: palette.muted }}>{`  ${item.percent}%`}</Text> : null}
           </Text>
           {item.match && normalized(item.match.name) !== normalized(item.name) ? (
@@ -80,16 +120,17 @@ function IngredientRow({
           ) : null}
         </View>
         {openable ? (
-          <Text style={{ color: palette.muted }}>{onSelect ? '›' : open ? '−' : '+'}</Text>
+          <Ionicons
+            name={onSelect ? 'chevron-forward' : open ? 'remove' : 'add'}
+            size={18}
+            color={palette.muted}
+            style={styles.chevron}
+          />
         ) : null}
       </Pressable>
       {item.children.length ? <IngredientList items={item.children} depth={depth + 1} onSelect={onSelect} /> : null}
     </View>
   );
-}
-
-function capitalize(value: string) {
-  return value ? value[0].toLocaleUpperCase() + value.slice(1) : value;
 }
 
 function normalized(value: string) {
@@ -106,9 +147,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dot: { width: 12, paddingTop: 5 },
+  chevron: { marginTop: 1 },
   body: { flex: 1, gap: 2 },
   title: { fontSize: 16 },
   unknown: { fontStyle: 'italic' },
   sub: { fontSize: 13 },
   explanation: { fontSize: 14, lineHeight: 20, marginTop: spacing.sm, paddingLeft: spacing.md, borderLeftWidth: 3 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
+  legendCount: { fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

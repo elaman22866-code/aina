@@ -1,24 +1,48 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AllergenWarning } from '@/components/allergen-warning';
 import { FitReasonList } from '@/components/fit-banner';
+import { RiskDot } from '@/components/score-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle } from '@/components/ui';
-import { useT } from '@/i18n';
+import { type Messages, useT } from '@/i18n';
 import type { Fit } from '@/lib/fit';
-import type { ProductCard } from '@/lib/types';
-import { spacing } from '@/theme';
+import { flaggedIngredients, ingredientTitle } from '@/lib/ingredient-summary';
+import type { Ingredient, ProductCard } from '@/lib/types';
+import { spacing, TOUCH_TARGET, usePalette } from '@/theme';
+
+/** Сколько веществ назвать на первой вкладке: остальное — во вкладке «Состав». */
+const SHOWN_FLAGGED = 5;
+
+const ITEM_RISK_KEY: Record<'red' | 'yellow', keyof Messages> = { red: 'itemRiskRed', yellow: 'itemRiskYellow' };
 
 /**
- * Вкладка «Для меня»: сначала аллергии (они важнее общей оценки), затем остальные причины.
+ * Вкладка «Для меня»: сначала аллергии (они важнее общей оценки), затем личные причины,
+ * затем — что именно в составе вредное или спорное. Общая фраза «есть ингредиенты
+ * с замечаниями» ничего не объясняет, поэтому вместо неё называем сами вещества.
  * Если профиль пуст, объясняем, что настроить, — иначе вкладка выглядит сломанной.
  */
-export function ForMeTab({ card, fit }: { card: ProductCard; fit: Fit }) {
+export function ForMeTab({
+  card,
+  fit,
+  onSelect,
+  onShowAll,
+}: {
+  card: ProductCard;
+  fit: Fit;
+  onSelect: (item: Ingredient) => void;
+  onShowAll: () => void;
+}) {
   const t = useT();
   const configured = fit.personalized;
+  const flagged = flaggedIngredients(card.ingredients);
   // Аллергены уже в фиолетовом предупреждении сверху — второй раз в списке это шум.
-  const others = fit.reasons.filter((r) => r.source !== 'allergen' && r.source !== 'trace');
+  // Общую причину «красный состав» заменяет список самих веществ ниже.
+  const others = fit.reasons.filter(
+    (r) => r.source !== 'allergen' && r.source !== 'trace' && !(r.source === 'composition' && flagged.length),
+  );
 
   return (
     <View style={styles.stack}>
@@ -28,6 +52,23 @@ export function ForMeTab({ card, fit }: { card: ProductCard; fit: Fit }) {
         <Card>
           <SectionTitle>{t('whyAttention')}</SectionTitle>
           <FitReasonList reasons={others} />
+        </Card>
+      ) : null}
+
+      {flagged.length ? (
+        <Card>
+          <SectionTitle>{t('flaggedTitle')}</SectionTitle>
+          <View>
+            {flagged.slice(0, SHOWN_FLAGGED).map((item, index) => (
+              <FlaggedRow
+                key={`${item.match?.kind}-${item.match?.key}`}
+                item={item}
+                last={index === Math.min(flagged.length, SHOWN_FLAGGED) - 1}
+                onPress={() => onSelect(item)}
+              />
+            ))}
+          </View>
+          <Button title={t('flaggedAll')} variant="secondary" size="sm" onPress={onShowAll} />
         </Card>
       ) : null}
 
@@ -52,6 +93,44 @@ export function ForMeTab({ card, fit }: { card: ProductCard; fit: Fit }) {
   );
 }
 
+function FlaggedRow({ item, last, onPress }: { item: Ingredient; last: boolean; onPress: () => void }) {
+  const t = useT();
+  const palette = usePalette();
+  const risk = item.risk === 'red' ? 'red' : 'yellow';
+  const title = ingredientTitle(item);
+  const label = t(ITEM_RISK_KEY[risk]);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${label}`}
+      style={({ pressed }) => [
+        styles.row,
+        !last && { borderBottomColor: palette.border, borderBottomWidth: StyleSheet.hairlineWidth },
+        pressed && { backgroundColor: palette.surfaceAlt },
+      ]}
+    >
+      <RiskDot risk={risk} />
+      <View style={styles.rowText}>
+        <ThemedText variant="callout">{title}</ThemedText>
+        <ThemedText variant="footnote" tone="muted">
+          {label}
+        </ThemedText>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: TOUCH_TARGET + spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  rowText: { flex: 1, gap: 2 },
 });

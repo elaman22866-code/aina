@@ -68,12 +68,15 @@ function RootStack() {
 
   // На экранах входа крупный заголовок уже есть внутри экрана — в шапке он дублировался бы.
   // Шапка остаётся ради стрелки «назад» и сливается с фоном; title нужен для заголовка вкладки в вебе.
-  const authScreen = (title: string) => ({
+  const bareHeader = (title: string) => ({
     title,
     headerTitle: '',
     headerShadowVisible: false,
     headerStyle: { backgroundColor: palette.background },
   });
+  // Карточка товара: название крупно стоит в самом экране, а «Состав» в шапке читался
+  // как название вкладки «Состав». В шапке остаётся только «назад», как в системных приложениях.
+  const productScreen = bareHeader(t('appName'));
 
   return (
     <Stack
@@ -87,14 +90,14 @@ function RootStack() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="welcome" options={{ headerShown: false }} />
-      <Stack.Screen name="sign-in" options={authScreen(t('signInTitle'))} />
-      <Stack.Screen name="sign-up" options={authScreen(t('signUpTitle'))} />
-      <Stack.Screen name="verify" options={authScreen(t('verifyTitle'))} />
-      <Stack.Screen name="reset" options={authScreen(t('resetTitle'))} />
-      <Stack.Screen name="new-password" options={authScreen(t('resetTitle'))} />
-      <Stack.Screen name="onboarding" options={{ ...authScreen(t('onboardingTitle')), headerBackVisible: false }} />
-      <Stack.Screen name="barcode/[code]" options={{ title: t('appName') }} />
-      <Stack.Screen name="product/[id]" options={{ title: t('appName') }} />
+      <Stack.Screen name="sign-in" options={bareHeader(t('signInTitle'))} />
+      <Stack.Screen name="sign-up" options={bareHeader(t('signUpTitle'))} />
+      <Stack.Screen name="verify" options={bareHeader(t('verifyTitle'))} />
+      <Stack.Screen name="reset" options={bareHeader(t('resetTitle'))} />
+      <Stack.Screen name="new-password" options={bareHeader(t('resetTitle'))} />
+      <Stack.Screen name="onboarding" options={{ ...bareHeader(t('onboardingTitle')), headerBackVisible: false }} />
+      <Stack.Screen name="barcode/[code]" options={productScreen} />
+      <Stack.Screen name="product/[id]" options={productScreen} />
       <Stack.Screen name="compose" options={{ title: t('composeTitle') }} />
     </Stack>
   );

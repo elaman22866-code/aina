@@ -68,6 +68,7 @@ function catalogFacts(off: OffProduct | CatalogProduct): CatalogFacts | undefine
     isHalal: off.isHalal,
     halalCert: off.halalCert,
     onKzShelf: off.onKzShelf,
+    manufacturer: off.manufacturer,
   };
 }
 

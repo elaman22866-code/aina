@@ -1,4 +1,4 @@
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 /**
  * Шкала размеров по системным стилям текста Apple: набор фиксирован, поэтому экраны
@@ -32,3 +32,11 @@ export type TextVariant = keyof typeof scale;
 // Единый тип значения: иначе у одних вариантов maxScale есть, у других нет,
 // и обращение `typography[variant].maxScale` не проходит проверку типов.
 export const typography: Record<TextVariant, Style> = scale;
+
+/**
+ * Моноширинный шрифт — для чисел в таблицах и итогах дашборда реестра: разряды стоят
+ * друг под другом. Размер по-прежнему из шкалы, здесь только начертание.
+ */
+export const fonts = {
+  mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, Consolas, monospace' }),
+} as const;

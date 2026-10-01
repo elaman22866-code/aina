@@ -23,12 +23,13 @@ import { fitFor } from '@/lib/fit';
 import { cachedProduct, isLocalCard, lookupBarcode, refreshProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
 import type { Analysis, Ingredient, ProductCard } from '@/lib/types';
-import { motion, spacing, TOUCH_TARGET, usePalette } from '@/theme';
+import { motion, radius, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
 import { CompositionView } from './composition';
 import { DetailSheet } from './detail-sheet';
 import { ForMeTab } from './for-me';
 import { HealthTab } from './health';
+import { RegistryNotice } from './registry-notice';
 
 type State =
   | { kind: 'loading' }
@@ -211,9 +212,7 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
         ) : null}
 
         <View style={styles.header}>
-          {card!.images.front ? (
-            <Image source={{ uri: card!.images.front }} style={styles.photo} contentFit="contain" transition={150} />
-          ) : null}
+          <ProductThumb key={card!.images.front ?? 'none'} uri={card!.images.front} />
           <View style={styles.headerText}>
             {/* Названия из реестра бывают на десяток строк и уводят вердикт за экран:
                 сворачиваем до четырёх, нажатие показывает целиком. */}
@@ -248,7 +247,9 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
           </View>
         ) : null}
 
-        {fit ? <FitBanner fit={fit} /> : null}
+        {fit ? <FitBanner fit={fit} coverage={card!.classification.coverage} /> : null}
+
+        <RegistryNotice card={card!} />
 
         <TabBar<Tab>
           value={tab}
@@ -261,9 +262,11 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
         />
 
         <Animated.View key={tab} entering={FadeIn.duration(motion.fast)}>
-          {tab === 'forMe' && fit ? <ForMeTab card={card!} fit={fit} /> : null}
-          {tab === 'health' ? <HealthTab facts={card!.facts} /> : null}
-          {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} /> : null}
+          {tab === 'forMe' && fit ? (
+            <ForMeTab card={card!} fit={fit} onSelect={setDetail} onShowAll={() => setTab('composition')} />
+          ) : null}
+          {tab === 'health' ? <HealthTab card={card!} /> : null}
+          {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} showScore={false} /> : null}
         </Animated.View>
 
         {isLocalCard(card!) && card!.barcode ? (
@@ -280,11 +283,44 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   );
 }
 
+/**
+ * Фото товара в плитке. Плитка есть всегда: без фото или если картинка не загрузилась
+ * (магазины меняют ссылки) — значок вместо пустого места, и заголовок не «съезжает».
+ */
+function ProductThumb({ uri }: { uri?: string | null }) {
+  const palette = usePalette();
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={[styles.thumb, { backgroundColor: palette.surfaceAlt }]} importantForAccessibility="no-hide-descendants">
+      {uri && !failed ? (
+        <Image
+          source={{ uri }}
+          style={styles.thumbImage}
+          contentFit="contain"
+          transition={150}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Ionicons name="basket-outline" size={30} color={palette.muted} />
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
   center: { textAlign: 'center' },
   header: { flexDirection: 'row', gap: spacing.lg, alignItems: 'center' },
-  photo: { width: 72, height: 96, borderRadius: 8 },
+  thumb: {
+    width: 72,
+    height: 96,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Размер явно, а не absoluteFill: в браузере expo-image с absoluteFill застревает на «проявлении».
+  thumbImage: { width: '100%', height: '100%' },
   headerText: { flex: 1, gap: spacing.xs },
   heart: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

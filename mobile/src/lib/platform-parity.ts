@@ -14,6 +14,8 @@ import type * as Db from './db';
 import type * as DbWeb from './db.web';
 import type * as SecureStore from './secure-storage';
 import type * as SecureStoreWeb from './secure-storage.web';
+import type * as ShareFile from './share-file';
+import type * as ShareFileWeb from './share-file.web';
 
 type Missing<Native, Web, File extends string> = [Exclude<keyof Native, keyof Web>] extends [never]
   ? true
@@ -23,3 +25,4 @@ type Missing<Native, Web, File extends string> = [Exclude<keyof Native, keyof We
 export const dbWebIsComplete: Missing<typeof Db, typeof DbWeb, 'db.web.ts'> = true;
 export const secureStoreWebIsComplete: Missing<typeof SecureStore, typeof SecureStoreWeb, 'secure-storage.web.ts'> =
   true;
+export const shareFileWebIsComplete: Missing<typeof ShareFile, typeof ShareFileWeb, 'share-file.web.ts'> = true;

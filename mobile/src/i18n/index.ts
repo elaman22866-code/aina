@@ -5,6 +5,7 @@ import { useProfile } from '@/hooks/use-profile';
 
 import { en } from './en';
 import { kk } from './kk';
+import { pluralIndex } from './plural';
 import { ru, type Messages } from './ru';
 
 const MESSAGES: Record<Lang, Messages> = { ru, kk, en };
@@ -22,6 +23,16 @@ export function translate(lang: Lang, key: keyof Messages, params?: Params): str
     text = text.replaceAll(`{${name}}`, String(value));
   }
   return text;
+}
+
+/**
+ * Текст с числом в нужной форме. Формы в сообщении — через «|»: по-русски три
+ * («{count} запись|{count} записи|{count} записей»), по-английски две, по-казахски одна —
+ * после числительного слово не меняется. `params.count` можно передать уже отформатированным.
+ */
+export function translateCount(lang: Lang, key: keyof Messages, count: number, params?: Params): string {
+  const forms = translate(lang, key, { count, ...params }).split('|');
+  return forms[Math.min(pluralIndex(lang, count), forms.length - 1)];
 }
 
 export function useT() {

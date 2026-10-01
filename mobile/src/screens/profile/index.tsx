@@ -113,17 +113,16 @@ export function ProfileScreen() {
 
       <Card>
         <SectionTitle>{t('language')}</SectionTitle>
-        <View style={styles.langRow}>
-          <Segmented<Lang>
-            value={profile.lang}
-            onChange={setLang}
-            options={[
-              { value: 'ru', label: 'Русский' },
-              { value: 'kk', label: 'Қазақша' },
-              { value: 'en', label: 'English' },
-            ]}
-          />
-        </View>
+        <Segmented<Lang>
+          tone="surface"
+          value={profile.lang}
+          onChange={setLang}
+          options={[
+            { value: 'ru', label: 'Русский' },
+            { value: 'kk', label: 'Қазақша' },
+            { value: 'en', label: 'English' },
+          ]}
+        />
       </Card>
 
       <Card>
@@ -234,7 +233,6 @@ function SwitchRow({ label, value, onToggle }: { label: string; value: boolean; 
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
-  langRow: { alignItems: 'flex-start' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

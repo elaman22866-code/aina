@@ -1,17 +1,23 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { RiskDot } from '@/components/score-badge';
+import { ThemedText } from '@/components/themed-text';
 import { SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { normalizeBarcode, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
-import { radius, spacing, usePalette } from '@/theme';
+import { ListsScreen, ProductRow } from '@/screens/lists';
+import { radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
 
 const MIN_QUERY = 2;
 
+/**
+ * Поиск и «мои товары» на одной вкладке. Пока строка пуста, под ней история сканов
+ * и избранное — экран не пустует и сразу учит, что здесь найдётся. Начали печатать — результаты.
+ */
 export function SearchScreen() {
   const t = useT();
   const palette = usePalette();
@@ -49,72 +55,116 @@ export function SearchScreen() {
 
   // Введённый штрихкод можно сразу найти в Open Food Facts, даже если его нет среди сохранённых.
   const typedBarcode = normalizeBarcode(trimmed);
-  const results = short ? [] : items;
   const note = offline ? t('searchOffline') : !SERVER_ENABLED && !short ? t('searchLocal') : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: palette.background }]}>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t('searchPlaceholder')}
-        placeholderTextColor={palette.muted}
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-        style={[styles.input, { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border }]}
-        accessibilityLabel={t('searchPlaceholder')}
-      />
-      {note ? <Text style={[styles.note, { color: palette.muted }]}>{note}</Text> : null}
+    <View style={[styles.screen, { backgroundColor: palette.background }]}>
+      <View style={styles.top}>
+        <View style={[styles.field, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Ionicons name="search" size={18} color={palette.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('searchPlaceholder')}
+            placeholderTextColor={palette.muted}
+            autoCorrect={false}
+            returnKeyType="search"
+            style={[styles.input, { color: palette.text }]}
+            accessibilityLabel={t('searchPlaceholder')}
+          />
+          {query ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={spacing.md}
+              accessibilityRole="button"
+              accessibilityLabel={t('cancel')}
+              style={styles.clear}
+            >
+              <Ionicons name="close-circle" size={18} color={palette.muted} />
+            </Pressable>
+          ) : null}
+        </View>
+        {note ? (
+          <ThemedText variant="footnote" tone="muted" style={styles.center}>
+            {note}
+          </ThemedText>
+        ) : null}
+      </View>
+
       {typedBarcode ? (
         <Pressable
-          style={[styles.row, { borderBottomColor: palette.border }]}
+          style={({ pressed }) => [
+            styles.barcode,
+            { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border },
+          ]}
           onPress={() => router.push({ pathname: '/barcode/[code]', params: { code: typedBarcode } })}
           accessibilityRole="button"
         >
-          <Text style={[styles.name, { color: palette.accent }]}>{t('searchByBarcode', { code: typedBarcode })}</Text>
+          <Ionicons name="barcode-outline" size={22} color={palette.accent} />
+          <ThemedText variant="callout" tone="accent" style={styles.grow}>
+            {t('searchByBarcode', { code: typedBarcode })}
+          </ThemedText>
+          <Ionicons name="chevron-forward" size={18} color={palette.muted} />
         </Pressable>
       ) : null}
-      <FlatList
-        data={results}
-        keyExtractor={(p) => p.id}
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          searched && !short && !typedBarcode ? (
-            <Text style={[styles.note, { color: palette.muted }]}>{t('searchEmpty')}</Text>
-          ) : null
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            style={[styles.row, { borderBottomColor: palette.border }]}
-            onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
-          >
-            <RiskDot risk={item.overall} size={16} />
-            <View style={styles.body}>
-              <Text style={[styles.name, { color: palette.text }]} numberOfLines={2}>
-                {item.name ?? item.barcode}
-              </Text>
-              <Text style={{ color: palette.muted }}>{[item.brand, item.barcode].filter(Boolean).join(' · ')}</Text>
-            </View>
-            {item.score != null ? <Text style={[styles.score, { color: palette.text }]}>{item.score}</Text> : null}
-          </Pressable>
-        )}
-      />
+
+      {short ? (
+        <ListsScreen />
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(p) => p.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ListEmptyComponent={
+            searched && !typedBarcode ? (
+              <ThemedText tone="muted" style={[styles.center, styles.empty]}>
+                {t('searchEmpty')}
+              </ThemedText>
+            ) : null
+          }
+          renderItem={({ item }) => (
+            <ProductRow
+              risk={item.overall}
+              name={item.name ?? item.barcode ?? '—'}
+              subtitle={[item.brand, item.barcode].filter(Boolean).join(' · ')}
+              score={item.score}
+              onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
+            />
+          )}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: spacing.lg, gap: spacing.md },
-  input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontSize: 16 },
-  note: { textAlign: 'center', fontSize: 14, paddingVertical: spacing.md },
-  row: {
+  screen: { flex: 1 },
+  top: { padding: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  // Только размер шрифта: lineHeight у однострочного поля на iOS сдвигает текст вверх.
+  input: { fontSize: typography.callout.fontSize, flex: 1, paddingVertical: spacing.sm },
+  clear: { minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' },
+  center: { textAlign: 'center' },
+  barcode: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
+    minHeight: TOUCH_TARGET + spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  body: { flex: 1, gap: 2 },
-  name: { fontSize: 16, fontWeight: '500' },
-  score: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  grow: { flex: 1 },
+  empty: { paddingVertical: spacing.xl },
 });
