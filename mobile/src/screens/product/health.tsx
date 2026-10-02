@@ -1,17 +1,18 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { NovaBadge, NutriScoreBadge } from '@/components/pill';
-import { SectionRow } from '@/components/section-row';
+import { GradeScale, type ScaleStep } from '@/components/grade-scale';
+import { NutrientBar } from '@/components/nutrient-bar';
+import { Stagger } from '@/components/stagger';
 import { ThemedText } from '@/components/themed-text';
 import { Card, SectionTitle } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
-import { HIGH_PER_100G } from '@/lib/fit';
 import { formatNumber } from '@/lib/format';
 import { estimateNova } from '@/lib/nova';
+import { intakeShare, type NutrientLevel, nutrientLevel } from '@/lib/nutrition';
 import type { Nutriments, ProductCard } from '@/lib/types';
-import { RISK_COLORS, spacing } from '@/theme';
+import { NOVA_COLORS, NUTRISCORE_COLORS, RISK_COLORS, spacing, usePalette } from '@/theme';
 
 /** Без этих значений Nutri-Score не посчитать; клетчатка и доля фруктов необязательны. */
 const NUTRISCORE_NEEDS: { key: keyof Nutriments; label: keyof Messages }[] = [
@@ -37,14 +38,37 @@ const ROWS: { key: keyof Nutriments; label: keyof Messages; unit: 'kcal' | 'g'; 
   { key: 'salt', label: 'nutrientSalt', unit: 'g' },
 ];
 
+const NUTRISCORE_STEPS: ScaleStep[] = ['a', 'b', 'c', 'd', 'e'].map((key) => ({
+  key,
+  label: key.toUpperCase(),
+  ...NUTRISCORE_COLORS[key],
+}));
+
+const NOVA_STEPS: ScaleStep[] = [1, 2, 3, 4].map((group) => ({ key: String(group), label: String(group), ...NOVA_COLORS[group] }));
+
+/** Уровень FSA — светофор: зелёный «мало», жёлтый «средне», красный «много». Рядом всегда слово. */
+const LEVEL_COLOR: Record<NutrientLevel, string> = {
+  low: RISK_COLORS.green.fill,
+  medium: RISK_COLORS.yellow.fill,
+  high: RISK_COLORS.red.fill,
+};
+
+const LEVEL_TEXT: Record<NutrientLevel, keyof Messages> = {
+  low: 'nutrientLow',
+  medium: 'nutrientMedium',
+  high: 'nutrientHigh',
+};
+
 /**
  * Вкладка «Здоровье»: Nutri-Score, степень переработки и таблица на 100 г.
  * Готовая NOVA от Open Food Facts есть у четверти товаров каталога; у остальных группу оцениваем
  * по составу (src/lib/nova.ts) и прямо пишем, что это оценка и по каким признакам.
+ *
+ * Nutri-Score и NOVA — шкалами: видно не только оценку, но и сколько ступеней лучше и хуже.
+ * Пищевая ценность — полосами доли дневной нормы с уровнем FSA «мало / средне / много».
  */
 export function HealthTab({ card }: { card: ProductCard }) {
   const t = useT();
-  const { profile } = useProfile();
   const facts = card.facts;
   const nutriments = facts?.nutriments ?? null;
   const filled = nutriments ? ROWS.filter((row) => nutriments[row.key] != null) : [];
@@ -53,30 +77,31 @@ export function HealthTab({ card }: { card: ProductCard }) {
     [facts?.novaGroup, card.ingredients, card.classification.coverage],
   );
   const novaGroup = facts?.novaGroup ?? estimate?.group ?? null;
+  const grade = facts?.nutriscore?.trim().toLowerCase() || null;
+  const knownGrade = grade && NUTRISCORE_COLORS[grade] ? grade : null;
   const missingForScore = NUTRISCORE_NEEDS.filter((need) => nutriments?.[need.key] == null);
   const signs = estimate?.markers.slice(0, SHOWN_SIGNS).join(', ');
-  // Единицы измерения тоже переводятся: в казахском это «ккал» и «г» кириллицей, в английском — kcal и g.
-  const value = (amount: number | null, unit: 'kcal' | 'g') =>
-    amount == null
-      ? '—'
-      : `${formatNumber(amount, profile.lang)} ${t(unit === 'kcal' ? 'unitKcal' : 'unitGram')}`;
 
   return (
-    <View style={styles.stack}>
+    <Stagger>
       <Card>
-        <SectionTitle>{t('nutriscoreTitle')}</SectionTitle>
-        {facts?.nutriscore ? (
-          <View style={styles.badgeRow}>
-            <NutriScoreBadge grade={facts.nutriscore} />
-            <ThemedText variant="footnote" tone="muted" style={styles.badgeText}>
-              {t('nutriscoreHint')}
-            </ThemedText>
-          </View>
+        <SectionTitle icon="nutrition-outline" tint="teal">
+          {t('nutriscoreTitle')}
+        </SectionTitle>
+        <GradeScale
+          steps={NUTRISCORE_STEPS}
+          active={knownGrade}
+          label={knownGrade ? t('nutriscoreLabel', { grade: knownGrade.toUpperCase() }) : t('nutriscoreMissing')}
+        />
+        {knownGrade ? (
+          <ThemedText variant="footnote" tone="muted">
+            {t('nutriscoreHint')}
+          </ThemedText>
         ) : (
           // Nutri-Score есть у малой части товаров: магазины публикуют только КБЖУ, а без сахара,
           // насыщенных жиров и соли честно его не посчитать. Говорим, чего именно не хватает.
           <View style={styles.note}>
-            <ThemedText tone="muted">{t('nutriscoreMissing')}</ThemedText>
+            <ThemedText variant="headline">{t('nutriscoreMissing')}</ThemedText>
             {missingForScore.length ? (
               <ThemedText variant="footnote" tone="muted">
                 {missingForScore.length === NUTRISCORE_NEEDS.length
@@ -89,15 +114,17 @@ export function HealthTab({ card }: { card: ProductCard }) {
       </Card>
 
       <Card>
-        <SectionTitle>{t('novaTitle')}</SectionTitle>
+        <SectionTitle icon="flask-outline" tint="violet">
+          {t('novaTitle')}
+        </SectionTitle>
+        <GradeScale
+          steps={NOVA_STEPS}
+          active={novaGroup ? String(novaGroup) : null}
+          label={novaGroup ? t('novaLabel', { group: novaGroup }) : t('novaMissing')}
+        />
         {novaGroup ? (
           <View style={styles.note}>
-            <View style={styles.badgeRow}>
-              <NovaBadge group={novaGroup} />
-              <ThemedText variant="callout" style={styles.badgeText}>
-                {t(`nova${novaGroup}` as 'nova1')}
-              </ThemedText>
-            </View>
+            <ThemedText variant="headline">{t(`nova${novaGroup}` as 'nova1')}</ThemedText>
             {estimate ? (
               <ThemedText variant="footnote" tone="muted">
                 {t('novaEstimated')}
@@ -109,7 +136,7 @@ export function HealthTab({ card }: { card: ProductCard }) {
           </View>
         ) : (
           <View style={styles.note}>
-            <ThemedText tone="muted">{t('novaMissing')}</ThemedText>
+            <ThemedText variant="headline">{t('novaMissing')}</ThemedText>
             <ThemedText variant="footnote" tone="muted">
               {t('novaMissingReason')}
             </ThemedText>
@@ -118,42 +145,87 @@ export function HealthTab({ card }: { card: ProductCard }) {
       </Card>
 
       <Card>
-        <SectionTitle>{`${t('nutritionTitle')} · ${t('per100g')}`}</SectionTitle>
+        <SectionTitle icon="bar-chart-outline" tint="blue">
+          {`${t('nutritionTitle')} · ${t('per100g')}`}
+        </SectionTitle>
         {filled.length && nutriments ? (
-          filled.map((row, index) => (
-            <SectionRow
-              key={row.key}
-              title={row.indent ? `   ${t(row.label)}` : t(row.label)}
-              value={value(nutriments[row.key], row.unit)}
-              subtitle={high(row.key, nutriments[row.key]) ? t('nutrientHigh') : undefined}
-              left={high(row.key, nutriments[row.key]) ? <Dot /> : undefined}
-              last={index === filled.length - 1}
-            />
-          ))
+          <>
+            {filled.map((row) => (
+              <NutrientRow key={row.key} row={row} amount={nutriments[row.key]} />
+            ))}
+            <ThemedText variant="caption" tone="muted">
+              {t('nutritionFootnote')}
+            </ThemedText>
+          </>
         ) : (
           <ThemedText tone="muted">{t('nutritionMissing')}</ThemedText>
         )}
       </Card>
+    </Stagger>
+  );
+}
+
+/**
+ * Строка пищевой ценности: название и количество, под ними полоса доли дневной нормы, ниже —
+ * уровень FSA словом и процент нормы. Цвет полосы — уровень (зелёный / жёлтый / красный), а там,
+ * где уровня у вещества нет (калории, углеводы, белки), — нейтральный фирменный.
+ */
+function NutrientRow({ row, amount }: { row: (typeof ROWS)[number]; amount: number | null }) {
+  const t = useT();
+  const palette = usePalette();
+  const { profile } = useProfile();
+  const level = nutrientLevel(row.key, amount);
+  const share = intakeShare(row.key, amount);
+  // Единицы измерения тоже переводятся: в казахском это «ккал» и «г» кириллицей, в английском — kcal и g.
+  const value =
+    amount == null ? '—' : `${formatNumber(amount, profile.lang)} ${t(row.unit === 'kcal' ? 'unitKcal' : 'unitGram')}`;
+  const percent = share == null ? null : t('nutrientShare', { percent: Math.round(share * 100) });
+
+  return (
+    <View
+      style={[styles.row, row.indent && styles.indent]}
+      accessible
+      accessibilityLabel={[t(row.label), value, level ? t(LEVEL_TEXT[level]) : null, percent].filter(Boolean).join(', ')}
+    >
+      <View style={styles.rowHead}>
+        <ThemedText variant={row.indent ? 'subhead' : 'callout'} tone={row.indent ? 'muted' : 'default'} style={styles.flex}>
+          {t(row.label)}
+        </ThemedText>
+        <ThemedText variant="callout" style={styles.value}>
+          {value}
+        </ThemedText>
+      </View>
+      {share != null && amount != null ? <NutrientBar share={share} color={level ? LEVEL_COLOR[level] : palette.accent} /> : null}
+      {level || percent ? (
+        <View style={styles.rowFoot}>
+          {level ? (
+            <View style={styles.level}>
+              <View style={[styles.dot, { backgroundColor: LEVEL_COLOR[level] }]} />
+              <ThemedText variant="footnote" style={styles.levelText}>
+                {t(LEVEL_TEXT[level])}
+              </ThemedText>
+            </View>
+          ) : null}
+          {percent ? (
+            <ThemedText variant="footnote" tone="muted">
+              {percent}
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-const Dot = () => <View style={[styles.dot, { backgroundColor: RISK_COLORS.red.fill }]} />;
-
-/** «Много» по светофорной шкале FSA — та же, по которой считают high на упаковках. */
-function high(key: keyof Nutriments, amount: number | null): boolean {
-  if (amount == null) return false;
-  if (key === 'sugars') return amount > HIGH_PER_100G.sugars;
-  if (key === 'salt') return amount > HIGH_PER_100G.salt;
-  if (key === 'saturatedFat') return amount > HIGH_PER_100G.saturatedFat;
-  if (key === 'fat') return amount > HIGH_PER_100G.fat;
-  return false;
-}
-
 const styles = StyleSheet.create({
-  stack: { gap: spacing.md },
-  note: { gap: spacing.sm },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  badgeText: { flex: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  note: { gap: spacing.xs },
+  row: { gap: spacing.xs + 2, paddingVertical: spacing.xs },
+  indent: { paddingLeft: spacing.lg },
+  rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
+  flex: { flex: 1 },
+  value: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  rowFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  level: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  levelText: { fontWeight: '600' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
 });

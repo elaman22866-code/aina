@@ -1,15 +1,26 @@
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { Keyframe } from 'react-native-reanimated';
 
 import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
 import { dictionaryName } from '@/lib/dictionary';
 import type { Fit, FitReason } from '@/lib/fit';
 import { fitReasonText } from '@/lib/fit-text';
-import { FIT_COLORS, motion, radius, RISK_COLORS, spacing, usePalette } from '@/theme';
+import { FIT_COLORS, mixColors, motion, radius, RISK_COLORS, spacing, usePalette } from '@/theme';
 
+import { HeroGradient } from './gradient';
 import { riskLabelKey } from './score-badge';
+import { ScoreRing } from './score-ring';
 import { ThemedText } from './themed-text';
+
+/**
+ * Появление плашки: чуть снизу, из 96 % размера и прозрачности. Не из нуля — в жизни ничего
+ * не возникает из точки. 320 мс с замедлением; совпадает по времени с вибрацией после скана.
+ */
+const BANNER_ENTER = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 8 }, { scale: 0.96 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: motion.easing },
+}).duration(motion.slow);
 
 const VERDICT_KEY = {
   ok: 'fitOk',
@@ -39,13 +50,24 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
   const title = fit.personalized ? t(VERDICT_KEY[fit.verdict]) : t(riskLabelKey(fit.composition));
   const scoreColors = RISK_COLORS[fit.composition];
 
+  // Белое на цветном — светлая дорожка кольца; тёмное на жёлтом — тёмная.
+  const lightInk = colors.onFill === '#FFFFFF';
+
   return (
     <Animated.View
-      entering={FadeIn.duration(motion.base)}
+      entering={BANNER_ENTER}
       style={[styles.banner, { backgroundColor: colors.fill }]}
       accessibilityRole="summary"
       accessibilityLabel={`${title}. ${fit.score != null ? t('fitScore', { score: fit.score }) : ''}`}
     >
+      {/* Цвет вердикта сверху слева уходит в более глубокий оттенок снизу справа, в углу —
+          мягкий блик. Текст стоит на исходном цвете, поэтому контраст не меняется. */}
+      <HeroGradient
+        from={colors.fill}
+        to={mixColors(colors.fill, '#000000', 0.8)}
+        glow="#FFFFFF"
+        glowOpacity={lightInk ? 0.22 : 0.35}
+      />
       <View style={styles.bannerText}>
         <ThemedText variant="title2" color={colors.onFill}>
           {title}
@@ -56,15 +78,20 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
       </View>
       {fit.score != null ? (
         <View style={styles.score}>
-          <View style={[styles.scoreCircle, { backgroundColor: scoreColors.fill, borderColor: colors.onFill }]}>
-            {/* Кружок фиксирован по размеру: крупный системный шрифт увеличит цифры, но не разорвёт его. */}
+          {/* Кольцо фиксировано по размеру: крупный системный шрифт увеличит цифры, но не разорвёт его. */}
+          <ScoreRing
+            score={fit.score}
+            fill={scoreColors.fill}
+            track={lightInk ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.16)'}
+            arc={colors.onFill}
+          >
             <ThemedText variant="title3" color={scoreColors.onFill} style={styles.scoreDigits} maxFontSizeMultiplier={1.3}>
               {fit.score}
             </ThemedText>
             <ThemedText variant="caption" color={scoreColors.onFill} style={styles.scoreScale} maxFontSizeMultiplier={1.15}>
               {t('fitScoreOf')}
             </ThemedText>
-          </View>
+          </ScoreRing>
           <ThemedText variant="caption" color={colors.onFill} style={styles.dim}>
             {t('fitScoreLabel')}
           </ThemedText>
@@ -123,22 +150,15 @@ export function useFitReasonText() {
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
+    overflow: 'hidden',
   },
   bannerText: { flex: 1, gap: spacing.xs },
   score: { alignItems: 'center', gap: spacing.xs },
-  scoreCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   scoreDigits: { fontVariant: ['tabular-nums'] },
   // Подпись шкалы прижата к цифрам: вместе они читаются как одно «8 из 100».
   scoreScale: { marginTop: -3, opacity: 0.85 },

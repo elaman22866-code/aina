@@ -2,7 +2,9 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Risk } from '@/constants';
 import { useT } from '@/i18n';
-import { RISK_COLORS, spacing, usePalette } from '@/theme';
+import { radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
+
+import { ThemedText } from './themed-text';
 
 const LABEL_KEYS = {
   green: 'riskGreen',
@@ -36,6 +38,21 @@ export function ScoreBadge({ score, risk, coverage }: { score: number | null; ri
   );
 }
 
+/**
+ * Оценка «таблеткой» цвета светофора: мягкий фон и тёмная цифра того же цвета. Цвет здесь
+ * дублирует точку рядом, а смысл несёт сама цифра — человек, не различающий цвета, ничего не теряет.
+ */
+export function ScorePill({ score, risk }: { score: number; risk: Risk }) {
+  const soft = useRiskSoft()[risk];
+  return (
+    <View style={[styles.pill, { backgroundColor: soft.soft }]}>
+      <ThemedText variant="headline" color={soft.ink} style={styles.pillDigits}>
+        {score}
+      </ThemedText>
+    </View>
+  );
+}
+
 export function RiskDot({ risk, size = 12 }: { risk: Risk; size?: number }) {
   return (
     <View
@@ -56,4 +73,6 @@ const styles = StyleSheet.create({
   texts: { flex: 1, gap: 2 },
   label: { fontSize: 20, fontWeight: '600' },
   coverage: { fontSize: 14 },
+  pill: { minWidth: 44, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, alignItems: 'center' },
+  pillDigits: { fontVariant: ['tabular-nums'] },
 });

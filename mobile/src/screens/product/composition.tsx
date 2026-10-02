@@ -1,12 +1,10 @@
-import { StyleSheet, View } from 'react-native';
-
 import { IngredientList, RiskLegend } from '@/components/ingredient-list';
 import { ScoreBadge } from '@/components/score-badge';
+import { Stagger } from '@/components/stagger';
 import { ThemedText } from '@/components/themed-text';
 import { Card, SectionTitle } from '@/components/ui';
 import { useT } from '@/i18n';
 import type { Analysis, Ingredient } from '@/lib/types';
-import { spacing } from '@/theme';
 
 /**
  * Вкладка «Состав»: разобранный список с легендой цветов и аллергены из разметки.
@@ -29,7 +27,7 @@ export function CompositionView({
   const names = (codes: string[]) => codes.map((code) => t(`allergen_${code}` as 'allergen_milk')).join(', ');
 
   return (
-    <View style={styles.stack}>
+    <Stagger>
       {showScore ? (
         <Card>
           <ScoreBadge score={c.score} risk={c.overall} coverage={c.coverage} />
@@ -38,7 +36,9 @@ export function CompositionView({
 
       <Card>
         {showScore ? (
-          <SectionTitle>{t('ingredients')}</SectionTitle>
+          <SectionTitle icon="list-outline" tint="teal">
+            {t('ingredients')}
+          </SectionTitle>
         ) : analysis.ingredients.length ? (
           <ThemedText variant="subhead" tone="muted">
             {t('coverage', { percent: Math.round(c.coverage * 100) })}
@@ -58,22 +58,22 @@ export function CompositionView({
         <Card>
           {allergens.contains.length ? (
             <>
-              <SectionTitle>{t('allergensTitle')}</SectionTitle>
+              <SectionTitle icon="medkit-outline" tint="pink">
+                {t('allergensTitle')}
+              </SectionTitle>
               <ThemedText>{names(allergens.contains)}</ThemedText>
             </>
           ) : null}
           {allergens.may_contain.length ? (
             <>
-              <SectionTitle>{t('mayContainTitle')}</SectionTitle>
+              <SectionTitle icon="alert-circle-outline" tint="pink">
+                {t('mayContainTitle')}
+              </SectionTitle>
               <ThemedText>{names(allergens.may_contain)}</ThemedText>
             </>
           ) : null}
         </Card>
       ) : null}
-    </View>
+    </Stagger>
   );
 }
-
-const styles = StyleSheet.create({
-  stack: { gap: spacing.md },
-});

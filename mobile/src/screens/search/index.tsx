@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
@@ -10,7 +11,7 @@ import { useT } from '@/i18n';
 import { normalizeBarcode, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
 import { ListsScreen, ProductRow } from '@/screens/lists';
-import { radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
+import { HERO_INK, radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
 
 const MIN_QUERY = 2;
 
@@ -59,17 +60,18 @@ export function SearchScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <View style={styles.top}>
-        <View style={[styles.field, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <Ionicons name="search" size={18} color={palette.muted} />
+      {/* Поле поиска — прямо в градиентной шапке, как в реестре: белое на цветном. */}
+      <ScreenHero title={t('tabSearch')} subtitle={t('heroSearchSubtitle')}>
+        <View style={[styles.field, { backgroundColor: HERO_INK.field }]}>
+          <Ionicons name="search" size={18} color={HERO_INK.fieldMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder={t('searchPlaceholder')}
-            placeholderTextColor={palette.muted}
+            placeholderTextColor={HERO_INK.fieldMuted}
             autoCorrect={false}
             returnKeyType="search"
-            style={[styles.input, { color: palette.text }]}
+            style={[styles.input, { color: HERO_INK.fieldText }]}
             accessibilityLabel={t('searchPlaceholder')}
           />
           {query ? (
@@ -80,16 +82,16 @@ export function SearchScreen() {
               accessibilityLabel={t('cancel')}
               style={styles.clear}
             >
-              <Ionicons name="close-circle" size={18} color={palette.muted} />
+              <Ionicons name="close-circle" size={18} color={HERO_INK.fieldMuted} />
             </Pressable>
           ) : null}
         </View>
-        {note ? (
-          <ThemedText variant="footnote" tone="muted" style={styles.center}>
-            {note}
-          </ThemedText>
-        ) : null}
-      </View>
+      </ScreenHero>
+      {note ? (
+        <ThemedText variant="footnote" tone="muted" style={[styles.center, styles.note]}>
+          {note}
+        </ThemedText>
+      ) : null}
 
       {typedBarcode ? (
         <Pressable
@@ -140,7 +142,6 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  top: { padding: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -148,8 +149,8 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
+  note: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   // Только размер шрифта: lineHeight у однострочного поля на iOS сдвигает текст вверх.
   input: { fontSize: typography.callout.fontSize, flex: 1, paddingVertical: spacing.sm },
   clear: { minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' },
@@ -159,7 +160,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
+    marginVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     minHeight: TOUCH_TARGET + spacing.sm,
     borderRadius: radius.md,

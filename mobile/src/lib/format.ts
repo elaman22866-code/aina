@@ -18,6 +18,26 @@ export function formatDateTime(date: Date, lang: Lang): string {
   }
 }
 
+/** День для заголовка в истории: «28 сентября»; по-казахски — цифрами, как в formatDateTime. */
+export function formatDay(date: Date, lang: Lang): string {
+  const options: Intl.DateTimeFormatOptions =
+    lang === 'kk' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: 'numeric', month: 'long' };
+  try {
+    return new Intl.DateTimeFormat(LOCALES[lang], options).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+/** Только время — в строке истории под заголовком дня: «09:41». */
+export function formatTime(date: Date, lang: Lang): string {
+  try {
+    return new Intl.DateTimeFormat(LOCALES[lang], { hour: '2-digit', minute: '2-digit' }).format(date);
+  } catch {
+    return date.toISOString().slice(11, 16);
+  }
+}
+
 // Создать Intl.NumberFormat заметно дороже, чем отформатировать число, а в таблицах реестра
 // чисел тысячи — поэтому форматтеры переиспользуем.
 const numberFormats = new Map<string, Intl.NumberFormat>();

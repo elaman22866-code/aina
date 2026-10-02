@@ -4,7 +4,13 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { FitBanner } from '@/components/fit-banner';
 import { Pill } from '@/components/pill';
@@ -228,22 +234,18 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             </ThemedText>
           </View>
           {card!.barcode ? (
-            <Pressable
-              onPress={() => toggleFavorite(card!, userId).then(setSaved)}
-              accessibilityRole="button"
-              accessibilityLabel={t(saved ? 'favoriteRemove' : 'favoriteAdd')}
-              accessibilityState={{ selected: saved }}
-              style={({ pressed }) => [styles.heart, pressed && { opacity: 0.6 }]}
-            >
-              <Ionicons name={saved ? 'heart' : 'heart-outline'} size={26} color={saved ? palette.danger : palette.muted} />
-            </Pressable>
+            <FavoriteButton
+              saved={saved}
+              label={t(saved ? 'favoriteRemove' : 'favoriteAdd')}
+              onToggle={() => toggleFavorite(card!, userId).then(setSaved)}
+            />
           ) : null}
         </View>
 
         {card!.facts?.isHalal || card!.facts?.onKzShelf ? (
           <View style={styles.pills}>
-            {card!.facts.isHalal ? <Pill label={t('pillHalal')} /> : null}
-            {card!.facts.onKzShelf ? <Pill label={t('pillKzShelf')} /> : null}
+            {card!.facts.isHalal ? <Pill label={t('pillHalal')} icon="checkmark-circle" tint="teal" /> : null}
+            {card!.facts.onKzShelf ? <Pill label={t('pillKzShelf')} icon="storefront-outline" tint="blue" /> : null}
           </View>
         ) : null}
 
@@ -261,13 +263,14 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
           ]}
         />
 
-        <Animated.View key={tab} entering={FadeIn.duration(motion.fast)}>
+        {/* key — чтобы вкладка монтировалась заново и её карточки появлялись лесенкой (Stagger). */}
+        <View key={tab}>
           {tab === 'forMe' && fit ? (
             <ForMeTab card={card!} fit={fit} onSelect={setDetail} onShowAll={() => setTab('composition')} />
           ) : null}
           {tab === 'health' ? <HealthTab card={card!} /> : null}
           {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} showScore={false} /> : null}
-        </Animated.View>
+        </View>
 
         {isLocalCard(card!) && card!.barcode ? (
           <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card!.barcode!)} />
@@ -280,6 +283,45 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
 
       <DetailSheet item={detail} onClose={() => setDetail(null)} />
     </>
+  );
+}
+
+/**
+ * Сердечко «в избранное». Добавили — сердце подпрыгивает (до 125 % и пружиной обратно) и щёлкает
+ * вибрацией: это подтверждение, что товар сохранён. Убрали — без праздника, просто контур.
+ * С «Уменьшением движения» прыжка нет, остаётся смена значка и цвета.
+ */
+function FavoriteButton({ saved, label, onToggle }: { saved: boolean; label: string; onToggle: () => void }) {
+  const palette = usePalette();
+  const scale = useSharedValue(1);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+
+  const press = () => {
+    if (!saved) {
+      scale.set(
+        withSequence(
+          withTiming(1.25, { duration: motion.fast, easing: motion.easing }),
+          withSpring(1, { duration: 320, dampingRatio: 0.5 }),
+        ),
+      );
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    onToggle();
+  };
+
+  return (
+    <Pressable
+      onPress={press}
+      hitSlop={spacing.xs}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: saved }}
+      style={styles.heart}
+    >
+      <Animated.View style={popStyle}>
+        <Ionicons name={saved ? 'heart' : 'heart-outline'} size={28} color={saved ? palette.danger : palette.muted} />
+      </Animated.View>
+    </Pressable>
   );
 }
 

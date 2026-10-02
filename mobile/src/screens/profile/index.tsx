@@ -1,7 +1,8 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { HeroStat, ScreenHero } from '@/components/screen-hero';
 import { Button, Card, SectionTitle, Segmented } from '@/components/ui';
 import { ALLERGEN_CODES, AVOID_CODES, DIET_CODES, type Lang, SERVER_ENABLED } from '@/constants';
 import { useAuth } from '@/hooks/use-auth';
@@ -9,8 +10,10 @@ import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { deleteAccount } from '@/lib/api';
 import { wipeCloudData } from '@/lib/cloud';
-import { wipeLocalData } from '@/lib/db';
+import { listScans, wipeLocalData } from '@/lib/db';
 import { dictionaryInfo } from '@/lib/dictionary';
+import { listFavorites } from '@/lib/favorites';
+import { latestPerProduct } from '@/lib/history';
 import { IS_EXPO_GO } from '@/lib/runtime';
 import { refreshDictionary } from '@/lib/sync';
 import { getVisionKey, setVisionKey } from '@/lib/vision';
@@ -26,6 +29,20 @@ export function ProfileScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const [hasVisionKey, setHasVisionKey] = useState(false);
   const [visionDraft, setVisionDraft] = useState('');
+  const [stats, setStats] = useState({ history: 0, favorites: 0 });
+
+  // Сводка в шапке пересчитывается при каждом заходе на вкладку: сканы и избранное меняются на других экранах.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      Promise.all([listScans().catch(() => []), listFavorites().catch(() => [])]).then(([scans, favorites]) => {
+        if (alive) setStats({ history: latestPerProduct(scans).length, favorites: favorites.length });
+      });
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
 
   const loadDictionaryInfo = useCallback(async () => {
     setDictionary(await dictionaryInfo().catch(() => null));
@@ -86,136 +103,161 @@ export function ProfileScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: palette.background }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      {accountsEnabled ? (
-        <Card>
-          <SectionTitle>{t('account')}</SectionTitle>
-          {session ? (
-            <>
-              {profile.displayName ? (
-                <Text style={[styles.switchLabel, { color: palette.text }]}>{profile.displayName}</Text>
-              ) : null}
-              <Text style={{ color: palette.muted }}>{session.user.email}</Text>
-              <Button title={t('signOut')} variant="secondary" onPress={signOut} />
-            </>
-          ) : (
-            <>
-              <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('accountGuest')}</Text>
-              <Button title={t('signInTitle')} onPress={() => router.push('/welcome')} />
-            </>
-          )}
-        </Card>
-      ) : null}
-
-      <Card>
-        <SectionTitle>{t('language')}</SectionTitle>
-        <Segmented<Lang>
-          tone="surface"
-          value={profile.lang}
-          onChange={setLang}
-          options={[
-            { value: 'ru', label: 'Русский' },
-            { value: 'kk', label: 'Қазақша' },
-            { value: 'en', label: 'English' },
-          ]}
-        />
-      </Card>
-
-      <Card>
-        <SectionTitle>{t('myAllergens')}</SectionTitle>
-        <Text style={{ color: palette.muted }}>{t('myAllergensHint')}</Text>
-        {ALLERGEN_CODES.map((code) => (
-          <SwitchRow
-            key={code}
-            label={t(`allergen_${code}`)}
-            value={profile.allergens.includes(code)}
-            onToggle={() => toggleAllergen(code)}
+    <ScrollView style={{ backgroundColor: palette.background }} keyboardShouldPersistTaps="handled">
+      <ScreenHero title={t('tabProfile')} subtitle={t('heroProfileSubtitle')}>
+        <View style={styles.stats}>
+          <HeroStat icon="time-outline" value={stats.history} label={t('listsScans')} />
+          <HeroStat icon="heart-outline" value={stats.favorites} label={t('listsFavorites')} />
+          <HeroStat
+            icon="options-outline"
+            value={profile.allergens.length + profile.diets.length + profile.avoid.length}
+            label={t('profileStatMarks')}
           />
-        ))}
-      </Card>
-
-      <Card>
-        <SectionTitle>{t('diets')}</SectionTitle>
-        {DIET_CODES.map((code) => (
-          <SwitchRow
-            key={code}
-            label={t(`diet_${code}`)}
-            value={profile.diets.includes(code)}
-            onToggle={() => toggleDiet(code)}
-          />
-        ))}
-      </Card>
-
-      <Card>
-        <SectionTitle>{t('avoid')}</SectionTitle>
-        <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('avoidHint')}</Text>
-        {AVOID_CODES.map((code) => (
-          <SwitchRow
-            key={code}
-            label={t(`avoid_${code}`)}
-            value={profile.avoid.includes(code)}
-            onToggle={() => toggleAvoid(code)}
-          />
-        ))}
-      </Card>
-
-      {SERVER_ENABLED ? null : (
-        <Card>
-          <SectionTitle>{t('visionTitle')}</SectionTitle>
-          {hasVisionKey ? (
-            <>
-              <Text style={{ color: palette.text }}>{t('visionActive')}</Text>
-              <Button title={t('visionRemove')} variant="secondary" onPress={() => saveVisionKey(null)} />
-            </>
-          ) : (
-            <>
-              <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('visionHint')}</Text>
-              <TextInput
-                value={visionDraft}
-                onChangeText={setVisionDraft}
-                placeholder={t('visionPlaceholder')}
-                placeholderTextColor={palette.muted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-                style={[styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }]}
-                accessibilityLabel={t('visionPlaceholder')}
-              />
-              <Button title={t('visionSave')} onPress={() => saveVisionKey(visionDraft)} disabled={!visionDraft.trim()} />
-            </>
-          )}
-        </Card>
-      )}
-
-      <Card>
-        <SectionTitle>{t('dictionary')}</SectionTitle>
-        {dictionary ? (
-          <Text style={{ color: palette.text }}>
-            {t('dictionaryVersion', { version: dictionary.version, count: dictionary.count })}
-          </Text>
+        </View>
+      </ScreenHero>
+      <View style={styles.content}>
+        {accountsEnabled ? (
+          <Card>
+            <SectionTitle icon="person-outline" tint="blue">
+              {t('account')}
+            </SectionTitle>
+            {session ? (
+              <>
+                {profile.displayName ? (
+                  <Text style={[styles.switchLabel, { color: palette.text }]}>{profile.displayName}</Text>
+                ) : null}
+                <Text style={{ color: palette.muted }}>{session.user.email}</Text>
+                <Button title={t('signOut')} variant="secondary" onPress={signOut} />
+              </>
+            ) : (
+              <>
+                <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('accountGuest')}</Text>
+                <Button title={t('signInTitle')} onPress={() => router.push('/welcome')} />
+              </>
+            )}
+          </Card>
         ) : null}
-        {SERVER_ENABLED ? (
-          <>
-            {status ? <Text style={{ color: palette.muted }}>{status}</Text> : null}
-            <Button title={t('dictionaryUpdate')} variant="secondary" onPress={updateDictionary} loading={updating} />
-          </>
-        ) : (
-          <Text style={{ color: palette.muted }}>{t('dictionaryBundled')}</Text>
-        )}
-      </Card>
 
-      <Card>
-        <SectionTitle>{t('privacy')}</SectionTitle>
-        <Text style={{ color: palette.muted, lineHeight: 20 }}>
-          {SERVER_ENABLED ? t('privacyText') : t('privacyTextLocal')}
-        </Text>
-        {IS_EXPO_GO ? <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('privacyExpoGo')}</Text> : null}
-        <Button title={t('deleteData')} variant="danger" onPress={confirmDelete} />
-      </Card>
+        <Card>
+          <SectionTitle icon="language-outline" tint="teal">
+            {t('language')}
+          </SectionTitle>
+          <Segmented<Lang>
+            tone="surface"
+            value={profile.lang}
+            onChange={setLang}
+            options={[
+              { value: 'ru', label: 'Русский' },
+              { value: 'kk', label: 'Қазақша' },
+              { value: 'en', label: 'English' },
+            ]}
+          />
+        </Card>
+
+        <Card>
+          <SectionTitle icon="medkit-outline" tint="pink">
+            {t('myAllergens')}
+          </SectionTitle>
+          <Text style={{ color: palette.muted }}>{t('myAllergensHint')}</Text>
+          {ALLERGEN_CODES.map((code) => (
+            <SwitchRow
+              key={code}
+              label={t(`allergen_${code}`)}
+              value={profile.allergens.includes(code)}
+              onToggle={() => toggleAllergen(code)}
+            />
+          ))}
+        </Card>
+
+        <Card>
+          <SectionTitle icon="restaurant-outline" tint="teal">
+            {t('diets')}
+          </SectionTitle>
+          {DIET_CODES.map((code) => (
+            <SwitchRow
+              key={code}
+              label={t(`diet_${code}`)}
+              value={profile.diets.includes(code)}
+              onToggle={() => toggleDiet(code)}
+            />
+          ))}
+        </Card>
+
+        <Card>
+          <SectionTitle icon="remove-circle-outline" tint="violet">
+            {t('avoid')}
+          </SectionTitle>
+          <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('avoidHint')}</Text>
+          {AVOID_CODES.map((code) => (
+            <SwitchRow
+              key={code}
+              label={t(`avoid_${code}`)}
+              value={profile.avoid.includes(code)}
+              onToggle={() => toggleAvoid(code)}
+            />
+          ))}
+        </Card>
+
+        {SERVER_ENABLED ? null : (
+          <Card>
+            <SectionTitle icon="eye-outline" tint="blue">
+              {t('visionTitle')}
+            </SectionTitle>
+            {hasVisionKey ? (
+              <>
+                <Text style={{ color: palette.text }}>{t('visionActive')}</Text>
+                <Button title={t('visionRemove')} variant="secondary" onPress={() => saveVisionKey(null)} />
+              </>
+            ) : (
+              <>
+                <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('visionHint')}</Text>
+                <TextInput
+                  value={visionDraft}
+                  onChangeText={setVisionDraft}
+                  placeholder={t('visionPlaceholder')}
+                  placeholderTextColor={palette.muted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                  style={[styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }]}
+                  accessibilityLabel={t('visionPlaceholder')}
+                />
+                <Button title={t('visionSave')} onPress={() => saveVisionKey(visionDraft)} disabled={!visionDraft.trim()} />
+              </>
+            )}
+          </Card>
+        )}
+
+        <Card>
+          <SectionTitle icon="book-outline" tint="violet">
+            {t('dictionary')}
+          </SectionTitle>
+          {dictionary ? (
+            <Text style={{ color: palette.text }}>
+              {t('dictionaryVersion', { version: dictionary.version, count: dictionary.count })}
+            </Text>
+          ) : null}
+          {SERVER_ENABLED ? (
+            <>
+              {status ? <Text style={{ color: palette.muted }}>{status}</Text> : null}
+              <Button title={t('dictionaryUpdate')} variant="secondary" onPress={updateDictionary} loading={updating} />
+            </>
+          ) : (
+            <Text style={{ color: palette.muted }}>{t('dictionaryBundled')}</Text>
+          )}
+        </Card>
+
+        <Card>
+          <SectionTitle icon="shield-checkmark-outline" tint="blue">
+            {t('privacy')}
+          </SectionTitle>
+          <Text style={{ color: palette.muted, lineHeight: 20 }}>
+            {SERVER_ENABLED ? t('privacyText') : t('privacyTextLocal')}
+          </Text>
+          {IS_EXPO_GO ? <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('privacyExpoGo')}</Text> : null}
+          <Button title={t('deleteData')} variant="danger" onPress={confirmDelete} />
+        </Card>
+      </View>
     </ScrollView>
   );
 }
@@ -226,12 +268,19 @@ function SwitchRow({ label, value, onToggle }: { label: string; value: boolean; 
   return (
     <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
       <Text style={[styles.switchLabel, { color: palette.text }]}>{label}</Text>
-      <Switch value={value} onValueChange={onToggle} accessibilityLabel={label} />
+      <Switch
+        value={value}
+        onValueChange={onToggle}
+        accessibilityLabel={label}
+        trackColor={{ true: palette.accent, false: palette.border }}
+        ios_backgroundColor={palette.border}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  stats: { flexDirection: 'row', gap: spacing.sm },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
   switchRow: {
     flexDirection: 'row',

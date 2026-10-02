@@ -5,11 +5,15 @@
 export {
   BRAND,
   FIT_COLORS,
+  HERO_INK,
   NOVA_COLORS,
   NUTRISCORE_COLORS,
   type Palette,
   RISK_COLORS,
+  type Tint,
   usePalette,
+  useRiskSoft,
+  useTints,
 } from './colors';
 export { mixColors } from './mix';
 export { motion } from './motion';

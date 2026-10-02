@@ -23,7 +23,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#1C5A84",
+        "backgroundColor": "#00739E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -59,7 +59,7 @@
       "name": "Состав",
       "shortName": "Состав",
       "lang": "ru",
-      "themeColor": "#1C5A84",
+      "themeColor": "#006D9C",
       "backgroundColor": "#F4F7F6"
     }
   }

@@ -1,7 +1,7 @@
 // Детали дашборда реестра, общие для всех панелей: панель с заголовком, кнопки, переключатель,
 // отметки, таблица с прокруткой вбок и короткое всплывающее сообщение.
 
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -15,29 +15,14 @@ import {
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { useFillSize, useSvgId } from '@/components/gradient';
 import { ThemedText } from '@/components/themed-text';
 import { fonts, mixColors, motion, radius, REGISTRY_HERO, shadows, spacing, TOUCH_TARGET } from '@/theme';
 
 import { useDash } from './use-dash';
 
-/** Уникальный id для градиента SVG: в браузере все id на странице общие. */
-export function useSvgId(prefix: string): string {
-  return `${prefix}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-}
-
-/**
- * Размер слоя на всю площадь родителя (`fillLayer`). SVG получает этот размер числами:
- * «100%» у абсолютного SVG на iOS считается без отступов родителя и не пересчитывается,
- * когда родитель растёт, а в браузере без размеров SVG рисуется 300 × 150.
- */
-export function useFillSize() {
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
-  }, []);
-  return [size, onLayout] as const;
-}
+// Помощники градиентов общие с остальным приложением (шапки экранов) — живут в components/gradient.
+export { useFillSize, useSvgId };
 
 /** Вертикальный градиент на всю площадь родителя: `from` сверху переходит в `to` к доле высоты `stop`. */
 export function VerticalGradient({ from, to, stop = 1 }: { from: string; to: string; stop?: number }) {

@@ -1,15 +1,51 @@
 import { type BarcodeScanningResult, type BarcodeType, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { router, useIsFocused } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { Button, CenteredState, Segmented } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { recognizeIngredients } from '@/lib/ocr';
 import { radius, spacing } from '@/theme';
+
+/** Бирюза «Состава», осветлённая для камеры: на любом кадре — от тёмной полки до белой коробки. */
+const SCAN_INK = '#5ED3F2';
+
+/** Линия ходит сверху вниз и обратно внутри рамки: «камера ищет код». Абсолютная и без детей — двигаем `top`. */
+const SWEEP = css.keyframes({
+  from: { top: '6%' },
+  to: { top: '92%' },
+});
+
+/** С «Уменьшением движения» линия стоит посередине и только мерцает. */
+const GLOW = css.keyframes({
+  from: { opacity: 0.35 },
+  to: { opacity: 1 },
+});
+
+const scan = css.create({
+  sweep: {
+    animationName: SWEEP,
+    animationDuration: 1700,
+    animationIterationCount: 'infinite',
+    animationDirection: 'alternate',
+    animationTimingFunction: 'ease-in-out',
+  },
+  glow: {
+    animationName: GLOW,
+    animationDuration: 1100,
+    animationIterationCount: 'infinite',
+    animationDirection: 'alternate',
+    animationTimingFunction: 'ease-in-out',
+  },
+  paused: { animationPlayState: 'paused' },
+});
 
 export type ScanMode = 'barcode' | 'ingredients';
 
@@ -43,6 +79,16 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
     const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
     return () => sub.remove();
   }, []);
+
+  // Поверх камеры статус-бар светлый; на экране разрешения (светлый фон) — обычный.
+  const cameraShown = !!permission?.granted;
+  useFocusEffect(
+    useCallback(() => {
+      if (!cameraShown) return;
+      setStatusBarStyle('light', true);
+      return () => setStatusBarStyle('auto', true);
+    }, [cameraShown]),
+  );
 
   function onBarcodeScanned({ data }: BarcodeScanningResult) {
     if (mode !== 'barcode' || !data) return;
@@ -89,7 +135,7 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
 
   if (!permission.granted) {
     return (
-      <CenteredState title={t('cameraPermissionTitle')} text={t('cameraPermissionText')}>
+      <CenteredState icon="camera-outline" title={t('cameraPermissionTitle')} text={t('cameraPermissionText')}>
         {permission.canAskAgain ? <Button title={t('cameraPermissionButton')} onPress={requestPermission} /> : null}
         <Button title={t('enterManually')} variant="secondary" onPress={() => openCompose(EMPTY_COMPOSE)} />
       </CenteredState>
@@ -125,8 +171,10 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
       </View>
 
       <View pointerEvents="none" style={styles.frameWrap}>
-        <View style={mode === 'barcode' ? styles.frameBarcode : styles.frameText} />
-        <Text style={styles.hint}>{error ?? (mode === 'barcode' ? t('hintBarcode') : t('hintIngredients'))}</Text>
+        <ScanFrame mode={mode} active={isFocused && appActive} />
+        <View style={styles.hintPill}>
+          <Text style={styles.hint}>{error ?? (mode === 'barcode' ? t('hintBarcode') : t('hintIngredients'))}</Text>
+        </View>
       </View>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.lg }]}>
@@ -137,15 +185,16 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
               <Text style={styles.hint}>{t('recognizing')}</Text>
             </View>
           ) : (
-            <Pressable
+            <PressableScale
               onPress={captureIngredients}
               disabled={!ready}
               accessibilityRole="button"
               accessibilityLabel={t('shutter')}
-              style={({ pressed }) => [styles.shutter, pressed && { transform: [{ scale: 0.94 }] }]}
+              scaleTo={0.92}
+              style={styles.shutter}
             >
               <View style={styles.shutterInner} />
-            </Pressable>
+            </PressableScale>
           )
         ) : null}
         <Pressable onPress={() => openCompose(EMPTY_COMPOSE)} accessibilityRole="button" style={styles.manual}>
@@ -156,19 +205,72 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
   );
 }
 
+/**
+ * Рамка прицела: четыре ярких уголка вместо сплошной белой рамки — кадр не «заперт», а размечен.
+ * В режиме штрихкода внутри ходит светящаяся линия: камера ищет код. Линия стоит на паузе,
+ * пока экран не виден, а с «Уменьшением движения» не ходит, а мерцает посередине.
+ */
+function ScanFrame({ mode, active }: { mode: ScanMode; active: boolean }) {
+  const reduced = useReducedMotion();
+  return (
+    <View style={mode === 'barcode' ? styles.frameBarcode : styles.frameText}>
+      <View style={[styles.corner, styles.cornerTL]} />
+      <View style={[styles.corner, styles.cornerTR]} />
+      <View style={[styles.corner, styles.cornerBL]} />
+      <View style={[styles.corner, styles.cornerBR]} />
+      {mode === 'barcode' ? (
+        <Animated.View style={[styles.line, reduced ? [styles.lineMiddle, scan.glow] : scan.sweep, !active && scan.paused]} />
+      ) : null}
+    </View>
+  );
+}
+
+const CORNER = 30;
+const CORNER_WIDTH = 4;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000000' },
   top: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
-  frameBarcode: { width: '78%', aspectRatio: 2.2, borderWidth: 3, borderColor: '#FFFFFF', borderRadius: radius.md },
-  frameText: { width: '86%', aspectRatio: 0.8, borderWidth: 3, borderColor: '#FFFFFF', borderRadius: radius.md },
+  frameBarcode: { width: '78%', aspectRatio: 2.2 },
+  frameText: { width: '86%', aspectRatio: 0.8 },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: SCAN_INK },
+  cornerTL: { top: 0, left: 0, borderTopWidth: CORNER_WIDTH, borderLeftWidth: CORNER_WIDTH, borderTopLeftRadius: radius.md },
+  cornerTR: { top: 0, right: 0, borderTopWidth: CORNER_WIDTH, borderRightWidth: CORNER_WIDTH, borderTopRightRadius: radius.md },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: CORNER_WIDTH, borderLeftWidth: CORNER_WIDTH, borderBottomLeftRadius: radius.md },
+  cornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: CORNER_WIDTH,
+    borderRightWidth: CORNER_WIDTH,
+    borderBottomRightRadius: radius.md,
+  },
+  line: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    top: '6%',
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: SCAN_INK,
+    // Свечение линии — тень того же цвета (iOS); на Android тень у такой линии не рисуется, линия просто яркая.
+    shadowColor: SCAN_INK,
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  lineMiddle: { top: '50%' },
+  hintPill: {
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginHorizontal: spacing.xl,
+  },
   hint: {
     color: '#FFFFFF',
     fontSize: 16,
     textAlign: 'center',
-    paddingHorizontal: spacing.xl,
-    textShadowColor: 'rgba(0,0,0,0.8)',
-    textShadowRadius: 6,
   },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center', gap: spacing.md },
   busy: { alignItems: 'center', gap: spacing.sm, height: 80, justifyContent: 'center' },

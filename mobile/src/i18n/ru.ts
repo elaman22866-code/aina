@@ -468,6 +468,17 @@ export const ru = {
   legendUnknown: 'Нет оценки',
   flaggedTitle: 'Вредное и спорное в составе',
   flaggedAll: 'Весь состав',
+  // Яркий дизайн: подписи шапок и карточки настройки.
+  heroSearchSubtitle: 'Найдите товар и проверьте состав',
+  heroProfileSubtitle: 'Аллергии, питание и язык приложения',
+  forMeSetupTitle: 'Проверка лично для вас',
+  nutrientLow: 'мало',
+  nutrientMedium: 'средне',
+  nutrientShare: '{percent}% дневной нормы',
+  nutritionFootnote: 'Норма — дневная для взрослого, 2000 ккал (ЕС). «Мало», «средне», «много» — шкала FSA на 100 г.',
+  listsToday: 'Сегодня',
+  listsYesterday: 'Вчера',
+  profileStatMarks: 'Отметки',
 };
 
 export type Messages = typeof ru;

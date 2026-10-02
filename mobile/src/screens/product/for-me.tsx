@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AllergenWarning } from '@/components/allergen-warning';
 import { FitReasonList } from '@/components/fit-banner';
 import { RiskDot } from '@/components/score-badge';
+import { Stagger } from '@/components/stagger';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { type Messages, useT } from '@/i18n';
@@ -46,49 +47,59 @@ export function ForMeTab({
 
   return (
     <View style={styles.stack}>
+      {/* Аллергия — вне лесенки: предупреждение должно стоять на месте сразу, без задержки. */}
       <AllergenWarning allergens={card.allergens} />
 
-      {others.length ? (
-        <Card>
-          <SectionTitle>{t('whyAttention')}</SectionTitle>
-          <FitReasonList reasons={others} />
-        </Card>
-      ) : null}
+      <Stagger>
+        {others.length ? (
+          <Card>
+            <SectionTitle icon="person-circle-outline" tint="pink">
+              {t('whyAttention')}
+            </SectionTitle>
+            <FitReasonList reasons={others} />
+          </Card>
+        ) : null}
 
-      {flagged.length ? (
-        <Card>
-          <SectionTitle>{t('flaggedTitle')}</SectionTitle>
-          <View>
-            {flagged.slice(0, SHOWN_FLAGGED).map((item, index) => (
-              <FlaggedRow
-                key={`${item.match?.kind}-${item.match?.key}`}
-                item={item}
-                last={index === Math.min(flagged.length, SHOWN_FLAGGED) - 1}
-                onPress={() => onSelect(item)}
-              />
-            ))}
-          </View>
-          <Button title={t('flaggedAll')} variant="secondary" size="sm" onPress={onShowAll} />
-        </Card>
-      ) : null}
+        {flagged.length ? (
+          <Card>
+            <SectionTitle icon="flask-outline" tint="violet">
+              {t('flaggedTitle')}
+            </SectionTitle>
+            <View>
+              {flagged.slice(0, SHOWN_FLAGGED).map((item, index) => (
+                <FlaggedRow
+                  key={`${item.match?.kind}-${item.match?.key}`}
+                  item={item}
+                  last={index === Math.min(flagged.length, SHOWN_FLAGGED) - 1}
+                  onPress={() => onSelect(item)}
+                />
+              ))}
+            </View>
+            <Button title={t('flaggedAll')} variant="secondary" size="sm" onPress={onShowAll} />
+          </Card>
+        ) : null}
 
-      {!configured ? (
-        <Card>
-          <ThemedText tone="muted">{t('forMeSetupHint')}</ThemedText>
-          <Button
-            title={t('forMeSetupAction')}
-            variant="secondary"
-            size="sm"
-            onPress={() => router.push('/(tabs)/profile')}
-          />
-        </Card>
-      ) : null}
+        {!configured ? (
+          <Card>
+            <SectionTitle icon="options-outline" tint="teal">
+              {t('forMeSetupTitle')}
+            </SectionTitle>
+            <ThemedText tone="muted">{t('forMeSetupHint')}</ThemedText>
+            <Button
+              title={t('forMeSetupAction')}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push('/(tabs)/profile')}
+            />
+          </Card>
+        ) : null}
 
-      {configured && !fit.reasons.length && fit.basis === 'full' ? (
-        <Card>
-          <ThemedText tone="muted">{t('fitOkHint')}</ThemedText>
-        </Card>
-      ) : null}
+        {configured && !fit.reasons.length && fit.basis === 'full' ? (
+          <Card>
+            <ThemedText tone="muted">{t('fitOkHint')}</ThemedText>
+          </Card>
+        ) : null}
+      </Stagger>
     </View>
   );
 }

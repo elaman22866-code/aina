@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 
-import { RiskDot, riskLabelKey } from '@/components/score-badge';
+import { RiskDot, riskLabelKey, ScorePill } from '@/components/score-badge';
 import { TabBar } from '@/components/tabs';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState } from '@/components/ui';
@@ -12,7 +12,8 @@ import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { listScans } from '@/lib/db';
 import { type FavoriteRow, listFavorites } from '@/lib/favorites';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatDay, formatTime } from '@/lib/format';
+import { groupByDay, latestPerProduct } from '@/lib/history';
 import { syncHistory } from '@/lib/sync';
 import type { ScanRecord } from '@/lib/types';
 import { spacing, usePalette } from '@/theme';
@@ -74,21 +75,36 @@ function ScanList({
   onRefresh: () => void;
 }) {
   const t = useT();
+  const palette = usePalette();
   const { profile } = useProfile();
 
   if (!scans.length) return <EmptyState icon="time-outline" title={t('listsScans')} text={t('historyEmpty')} />;
 
+  // По дням: «Сегодня», «Вчера», дальше дата. В строке остаётся только время — день уже в заголовке.
+  const sections = groupByDay(latestPerProduct(scans), (s) => new Date(s.scanned_at)).map((group) => ({
+    title:
+      group.daysAgo === 0 ? t('listsToday') : group.daysAgo === 1 ? t('listsYesterday') : formatDay(group.date, profile.lang),
+    data: group.items,
+  }));
+
   return (
-    <FlatList
-      data={latestPerProduct(scans)}
+    <SectionList
+      sections={sections}
       keyExtractor={(s) => s.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      renderSectionHeader={({ section }) => (
+        <View style={[styles.dayHeader, { backgroundColor: palette.background }]}>
+          <ThemedText variant="section" tone="muted" accessibilityRole="header">
+            {section.title}
+          </ThemedText>
+        </View>
+      )}
       renderItem={({ item }) => (
         <ProductRow
           risk={item.risk ?? 'unknown'}
           name={item.name ?? item.barcode ?? '—'}
           subtitle={
-            formatDateTime(new Date(item.scanned_at), profile.lang) +
+            formatTime(new Date(item.scanned_at), profile.lang) +
             (item.submission_id && !item.product_id ? ` · ${t('historyPending')}` : '')
           }
           score={item.score}
@@ -172,30 +188,12 @@ export function ProductRow({
           {subtitle}
         </ThemedText>
       </View>
-      {score != null ? (
-        <ThemedText variant="headline" style={styles.score}>
-          {score}
-        </ThemedText>
-      ) : null}
+      {score != null ? <ScorePill score={score} risk={risk ?? 'unknown'} /> : null}
       <Ionicons name="chevron-forward" size={18} color={palette.muted} />
     </Pressable>
   );
 }
 
-/**
- * История показывает товар один раз — последним открытием: пять строк одной и той же сгущёнки
- * подряд — шум. Записи сканов в базе не трогаем, меняется только показ.
- * Список уже отсортирован от новых к старым, поэтому первое вхождение — последнее открытие.
- */
-function latestPerProduct(scans: ScanRecord[]): ScanRecord[] {
-  const seen = new Set<string>();
-  return scans.filter((scan) => {
-    const key = scan.barcode ?? scan.product_id ?? scan.id;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
 
 function open(productId: string | null, barcode: string | null) {
   if (productId) router.push({ pathname: '/product/[id]', params: { id: productId } });
@@ -204,6 +202,7 @@ function open(productId: string | null, barcode: string | null) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  dayHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -215,5 +214,4 @@ const styles = StyleSheet.create({
   },
   body: { flex: 1, gap: 2 },
   noDot: { width: 14 },
-  score: { fontVariant: ['tabular-nums'] },
 });
