@@ -7,7 +7,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <title>Состав</title>
     <meta name="description" content="Сканер состава продуктов: Е-добавки и ингредиенты по светофору" />
-    <meta name="theme-color" content="#006D9C" />
+    <!-- Цвет панели браузера — начало пастельной шапки (heroFrom), в тёмной теме — её тёмный вариант -->
+    <meta name="theme-color" content="#E2F3D2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1A3322" media="(prefers-color-scheme: dark)" />
 
     <!-- Установка на экран «Домой»: иконка, название, запуск без адресной строки -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -16,19 +18,20 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Состав" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- default — тёмные часы и батарея: шапки светлые, белые значки на них не читались бы -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
     <!-- Рекомендованный react-native-web сброс стилей -->
     <style id="expo-reset">
       html,
       body {
         height: 100%;
-        background-color: #f4f7f6;
+        background-color: #f5f8f1;
       }
       @media (prefers-color-scheme: dark) {
         html,
         body {
-          background-color: #0d1311;
+          background-color: #0f1712;
         }
       }
       body {

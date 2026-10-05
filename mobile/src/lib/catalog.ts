@@ -118,12 +118,19 @@ async function findRows(
 }
 
 /** Поиск по названию, бренду и производителю. Пустой запрос — пустой результат. */
-export async function searchCatalog(
-  query: string,
+export function searchCatalog(query: string, filters: SearchFilters = {}, limit = 30): Promise<CatalogSummary[]> {
+  return searchCatalogTerms(termsOf(query), filters, limit);
+}
+
+/**
+ * Тот же поиск по готовым терминам: группа — варианты через OR, группы между собой — через AND.
+ * Так устроены категории «Главной»: одна группа корней «молоч / кефир / йогурт / …».
+ */
+export async function searchCatalogTerms(
+  terms: SearchTerms,
   filters: SearchFilters = {},
   limit = 30,
 ): Promise<CatalogSummary[]> {
-  const terms = termsOf(query);
   if (!terms.length) return [];
   const db = await getCatalogDb();
   if (!db) return [];
@@ -152,6 +159,26 @@ export async function catalogSearchProducts(
   const db = await getCatalogDb();
   if (!db) return [];
   return (await findRows(db, terms, filters, limit)).map(rowToProduct);
+}
+
+const imageCache = new Map<string, string | null>();
+
+/**
+ * Ссылка на фото товара по штрихкоду — для миниатюр в истории и избранном, где сохранено только
+ * название. Один короткий запрос, ответ запоминается: список прокручивают туда-обратно.
+ */
+export async function catalogImageUrl(barcode: string): Promise<string | null> {
+  const key = normalizeBarcode(barcode) ?? barcode;
+  if (imageCache.has(key)) return imageCache.get(key)!;
+  const db = await getCatalogDb();
+  if (!db) return null;
+  const row = await db.getFirstAsync<{ image_front_url: string | null }>(
+    'SELECT image_front_url FROM products WHERE barcode = ?',
+    key,
+  );
+  const url = row?.image_front_url ?? null;
+  imageCache.set(key, url);
+  return url;
 }
 
 /** Е-добавки товара с уровнем риска — как их посчитал конвейер kz-food-db. */

@@ -74,9 +74,9 @@ function RootStack() {
     headerShadowVisible: false,
     headerStyle: { backgroundColor: palette.background },
   });
-  // Карточка товара: название крупно стоит в самом экране, а «Состав» в шапке читался
-  // как название вкладки «Состав». В шапке остаётся только «назад», как в системных приложениях.
-  const productScreen = bareHeader(t('appName'));
+  // Карточка товара: системной шапки нет — её заменяет пастельная сцена с фото и своими круглыми
+  // кнопками «назад» и «в избранное» (screens/product). title нужен для заголовка вкладки в вебе.
+  const productScreen = { title: t('appName'), headerShown: false };
 
   return (
     <Stack

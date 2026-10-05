@@ -9,7 +9,8 @@ import { analyzeText } from './analysis';
 import * as api from './api';
 import { normalizeBarcode } from './barcode';
 import { cardFromOff, emptyAnalysis, withFreshAnalysis } from './card';
-import { catalogProduct, searchCatalog } from './catalog';
+import { catalogProduct, type CatalogSummary, searchCatalog, searchCatalogTerms } from './catalog';
+import { type Category, matchesCategory } from './categories';
 import { cacheCard, cachedCard, searchCached } from './db';
 import { getLexicon } from './dictionary';
 import { fetchOffProduct } from './off';
@@ -85,23 +86,42 @@ export async function searchProducts(query: string, lang: Lang): Promise<{ items
     brand: c.brand,
     score: c.classification.score,
     overall: c.classification.overall,
+    image: c.images.front,
   }));
 
   const seen = new Set(items.map((i) => i.barcode).filter(Boolean));
   for (const found of await searchCatalog(query, {}, 30)) {
     if (seen.has(found.barcode)) continue;
-    // Оценку не показываем, пока не разобран состав: она считается при открытии карточки.
-    // null, а не 'unknown': серая точка значила бы «данных мало», а их просто ещё не смотрели.
-    items.push({
-      id: `off:${found.barcode}`,
-      barcode: found.barcode,
-      name: found.name,
-      brand: found.brand,
-      score: null,
-      overall: null,
-    });
+    items.push(catalogSummary(found));
   }
   return { items, offline: SERVER_ENABLED };
+}
+
+/**
+ * Подборка категории «Главной» — прямо из вшитого каталога, без сети. Кандидаты ищутся по корням,
+ * затем остаются товары нужного типа (`matchesCategory`: «Колбаса молочная» — не молочное).
+ * Оценки пока нет: она считается при открытии карточки, как у товаров каталога в обычном поиске.
+ */
+export async function searchCategory(category: Category): Promise<ProductSummary[]> {
+  const candidates = await searchCatalogTerms(category.terms, {}, 400);
+  return candidates
+    .filter((found) => matchesCategory(category, found.name))
+    .slice(0, 40)
+    .map(catalogSummary);
+}
+
+// Оценку не показываем, пока не разобран состав: она считается при открытии карточки.
+// null, а не 'unknown': серая точка значила бы «данных мало», а их просто ещё не смотрели.
+function catalogSummary(found: CatalogSummary): ProductSummary {
+  return {
+    id: `off:${found.barcode}`,
+    barcode: found.barcode,
+    name: found.name,
+    brand: found.brand,
+    score: null,
+    overall: null,
+    image: found.imageFrontUrl,
+  };
 }
 
 export type LocalProductInput = { text: string; name: string | null; barcode: string | null; lang: Lang };

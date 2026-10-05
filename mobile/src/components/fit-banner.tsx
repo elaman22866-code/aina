@@ -1,17 +1,19 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
+import type { Risk } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
 import { dictionaryName } from '@/lib/dictionary';
 import type { Fit, FitReason } from '@/lib/fit';
 import { fitReasonText } from '@/lib/fit-text';
-import { FIT_COLORS, mixColors, motion, radius, RISK_COLORS, spacing, usePalette } from '@/theme';
+import { FIT_COLORS, mixColors, motion, radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
 
-import { HeroGradient } from './gradient';
 import { riskLabelKey } from './score-badge';
 import { ScoreRing } from './score-ring';
 import { ThemedText } from './themed-text';
+import type { IconName } from './ui';
 
 /**
  * Появление плашки: чуть снизу, из 96 % размера и прозрачности. Не из нуля — в жизни ничего
@@ -46,53 +48,55 @@ const VERDICT_KEY = {
  */
 export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
   const t = useT();
-  const colors = fit.personalized ? FIT_COLORS[fit.verdict] : RISK_COLORS[fit.composition];
+  const palette = usePalette();
+  const soft = useRiskSoft();
+  // Цвет плашки — вердикт (с профилем) или светофор состава (без профиля).
+  const tone: Risk = fit.personalized ? VERDICT_RISK[fit.verdict] : fit.composition;
+  const look = soft[tone];
   const title = fit.personalized ? t(VERDICT_KEY[fit.verdict]) : t(riskLabelKey(fit.composition));
-  const scoreColors = RISK_COLORS[fit.composition];
-
-  // Белое на цветном — светлая дорожка кольца; тёмное на жёлтом — тёмная.
-  const lightInk = colors.onFill === '#FFFFFF';
+  const scoreRisk = fit.composition;
 
   return (
     <Animated.View
       entering={BANNER_ENTER}
-      style={[styles.banner, { backgroundColor: colors.fill }]}
+      style={[styles.banner, { backgroundColor: look.soft, borderColor: mixColors(look.soft, look.ink, 0.18) }]}
       accessibilityRole="summary"
       accessibilityLabel={`${title}. ${fit.score != null ? t('fitScore', { score: fit.score }) : ''}`}
     >
-      {/* Цвет вердикта сверху слева уходит в более глубокий оттенок снизу справа, в углу —
-          мягкий блик. Текст стоит на исходном цвете, поэтому контраст не меняется. */}
-      <HeroGradient
-        from={colors.fill}
-        to={mixColors(colors.fill, '#000000', 0.8)}
-        glow="#FFFFFF"
-        glowOpacity={lightInk ? 0.22 : 0.35}
-      />
       <View style={styles.bannerText}>
-        <ThemedText variant="title2" color={colors.onFill}>
-          {title}
-        </ThemedText>
-        <ThemedText variant="subhead" color={colors.onFill} style={styles.dim}>
+        <View style={styles.titleRow}>
+          {/* Значок рядом со словом: вердикт читается и без цвета, и в чёрно-белом режиме. */}
+          <View style={[styles.icon, { backgroundColor: RISK_COLORS[tone].fill }]}>
+            <Ionicons name={VERDICT_ICON[tone]} size={16} color={RISK_COLORS[tone].onFill} />
+          </View>
+          <ThemedText variant="title3" color={look.ink} style={styles.title}>
+            {title}
+          </ThemedText>
+        </View>
+        <ThemedText variant="subhead" color={palette.text}>
           {bannerHint(fit, coverage, t)}
         </ThemedText>
       </View>
       {fit.score != null ? (
         <View style={styles.score}>
-          {/* Кольцо фиксировано по размеру: крупный системный шрифт увеличит цифры, но не разорвёт его. */}
+          {/* Кольцо фиксировано по размеру: крупный системный шрифт увеличит цифры, но не разорвёт его.
+              Диск белый, дуга — цвет светофора состава: два разных факта, «Подходит вам» и «65», не смешиваются. */}
           <ScoreRing
             score={fit.score}
-            fill={scoreColors.fill}
-            track={lightInk ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.16)'}
-            arc={colors.onFill}
+            size={72}
+            stroke={6}
+            fill={palette.surface}
+            track={mixColors(look.soft, look.ink, 0.22)}
+            arc={RISK_COLORS[scoreRisk].fill}
           >
-            <ThemedText variant="title3" color={scoreColors.onFill} style={styles.scoreDigits} maxFontSizeMultiplier={1.3}>
+            <ThemedText variant="title3" color={soft[scoreRisk].ink} style={styles.scoreDigits} maxFontSizeMultiplier={1.3}>
               {fit.score}
             </ThemedText>
-            <ThemedText variant="caption" color={scoreColors.onFill} style={styles.scoreScale} maxFontSizeMultiplier={1.15}>
+            <ThemedText variant="caption" tone="muted" style={styles.scoreScale} maxFontSizeMultiplier={1.15}>
               {t('fitScoreOf')}
             </ThemedText>
           </ScoreRing>
-          <ThemedText variant="caption" color={colors.onFill} style={styles.dim}>
+          <ThemedText variant="caption" color={palette.text}>
             {t('fitScoreLabel')}
           </ThemedText>
         </View>
@@ -100,6 +104,18 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
     </Animated.View>
   );
 }
+
+const VERDICT_RISK = { ok: 'green', caution: 'yellow', avoid: 'red', unknown: 'unknown' } as const satisfies Record<
+  Fit['verdict'],
+  Risk
+>;
+
+const VERDICT_ICON: Record<Risk, IconName> = {
+  green: 'checkmark',
+  yellow: 'alert',
+  red: 'close',
+  unknown: 'help',
+};
 
 /** Причины вердикта: по строке на каждую, строгие сверху. */
 export function FitReasonList({ reasons }: { reasons: FitReason[] }) {
@@ -151,18 +167,20 @@ export function useFitReasonText() {
 const styles = StyleSheet.create({
   banner: {
     borderRadius: radius.lg,
+    borderWidth: 1,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    overflow: 'hidden',
   },
-  bannerText: { flex: 1, gap: spacing.xs },
+  bannerText: { flex: 1, gap: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  icon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  title: { flex: 1, fontWeight: '700' },
   score: { alignItems: 'center', gap: spacing.xs },
-  scoreDigits: { fontVariant: ['tabular-nums'] },
+  scoreDigits: { fontVariant: ['tabular-nums'], fontWeight: '800' },
   // Подпись шкалы прижата к цифрам: вместе они читаются как одно «8 из 100».
-  scoreScale: { marginTop: -3, opacity: 0.85 },
-  dim: { opacity: 0.9 },
+  scoreScale: { marginTop: -3 },
   reasons: { gap: spacing.md },
   reason: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },

@@ -111,6 +111,8 @@ export type ProductSummary = {
   score: number | null;
   /** null — состав ещё не разобран (товар каталога в поиске): оценка появится в карточке */
   overall: Risk | null;
+  /** Фото товара, если есть (каталог, кэш карточки); сервер его не присылает */
+  image?: string | null;
 };
 
 export type DictionaryEntry = {

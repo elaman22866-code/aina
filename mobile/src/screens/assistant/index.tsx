@@ -3,12 +3,12 @@ import { useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
-import { ScreenHero } from '@/components/screen-hero';
+import { HeroIconButton, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { type IconName, SectionTitle } from '@/components/ui';
 import { type Messages, useT } from '@/i18n';
 import { SUGGESTIONS } from '@/lib/assistant/suggestions';
-import { HERO_INK, radius, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
+import { radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 import { ChatMessage } from './message';
 import { type ChatItem, useAssistantChat } from './use-chat';
@@ -58,20 +58,7 @@ export function AssistantScreen() {
       <ScreenHero
         title={t('tabAssistant')}
         subtitle={hasChat ? undefined : t('asstEmptyTitle')}
-        right={
-          hasChat ? (
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={t('asstNewChat')}
-              onPress={reset}
-              hitSlop={spacing.sm}
-              scaleTo={0.92}
-              style={styles.heroButton}
-            >
-              <Ionicons name="create-outline" size={22} color={HERO_INK.text} />
-            </PressableScale>
-          ) : null
-        }
+        right={hasChat ? <HeroIconButton icon="create-outline" label={t('asstNewChat')} onPress={reset} /> : null}
       />
       <FlatList
         ref={list}
@@ -121,21 +108,24 @@ export function AssistantScreen() {
         }
       />
 
-      <View style={[styles.composer, { backgroundColor: palette.surface, borderTopColor: palette.border }]}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={t('asstPlaceholder')}
-          placeholderTextColor={palette.muted}
-          multiline
-          maxLength={MAX_QUESTION}
-          submitBehavior="submit"
-          returnKeyType="send"
-          onSubmitEditing={() => submit()}
-          {...WEB_INPUT}
-          accessibilityLabel={t('asstPlaceholder')}
-          style={[styles.input, typography.body, { color: palette.text, backgroundColor: palette.background, borderColor: palette.border }]}
-        />
+      <View style={[styles.composer, { backgroundColor: palette.background }]}>
+        {/* Тень — на обёртке: у поля ввода стиль текста, тени View он не принимает. */}
+        <View style={[styles.inputWrap, shadows.card]}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={t('asstPlaceholder')}
+            placeholderTextColor={palette.muted}
+            multiline
+            maxLength={MAX_QUESTION}
+            submitBehavior="submit"
+            returnKeyType="send"
+            onSubmitEditing={() => submit()}
+            {...WEB_INPUT}
+            accessibilityLabel={t('asstPlaceholder')}
+            style={[styles.input, typography.body, { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border }]}
+          />
+        </View>
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={t('asstSend')}
@@ -143,7 +133,7 @@ export function AssistantScreen() {
           disabled={!canSend}
           onPress={() => submit()}
           scaleTo={0.9}
-          style={[styles.send, { backgroundColor: canSend ? palette.accent : palette.border }]}
+          style={[styles.send, canSend && shadows.card, { backgroundColor: canSend ? palette.accent : palette.border }]}
         >
           <Ionicons name="arrow-up" size={22} color={palette.onAccent} />
         </PressableScale>
@@ -168,33 +158,24 @@ const styles = StyleSheet.create({
   },
   chipText: { fontWeight: '600' },
   disclaimer: { paddingTop: spacing.sm },
+  // Поле ввода — белая «таблетка» на фоне экрана, кнопка отправки — зелёный круг, как в чатах образцов.
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
   },
+  inputWrap: { flex: 1, borderRadius: 24 },
   input: {
-    flex: 1,
-    minHeight: TOUCH_TARGET,
+    minHeight: 48,
     maxHeight: 120,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
+    borderRadius: 24,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md - 2,
-    paddingBottom: spacing.md - 2,
+    paddingTop: spacing.md - 1,
+    paddingBottom: spacing.md - 1,
   },
-  send: { width: TOUCH_TARGET, height: TOUCH_TARGET, borderRadius: TOUCH_TARGET / 2, alignItems: 'center', justifyContent: 'center' },
-  heroButton: {
-    width: TOUCH_TARGET,
-    height: TOUCH_TARGET,
-    borderRadius: TOUCH_TARGET / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: HERO_INK.glass,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: HERO_INK.glassBorder,
-  },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

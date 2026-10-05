@@ -1,19 +1,27 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
+  Extrapolation,
+  interpolate,
+  type SharedValue,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FitBanner } from '@/components/fit-banner';
+import { HeroGradient } from '@/components/gradient';
+import { MacroTiles } from '@/components/macro-tiles';
 import { Pill } from '@/components/pill';
+import { PressableScale } from '@/components/pressable-scale';
+import { ProductThumb } from '@/components/product-thumb';
 import { ProductSkeleton } from '@/components/skeleton';
 import { TabBar } from '@/components/tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -29,7 +37,7 @@ import { fitFor } from '@/lib/fit';
 import { cachedProduct, isLocalCard, lookupBarcode, refreshProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
 import type { Analysis, Ingredient, ProductCard } from '@/lib/types';
-import { motion, radius, spacing, TOUCH_TARGET, usePalette } from '@/theme';
+import { motion, radius, shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
 import { CompositionView } from './composition';
 import { DetailSheet } from './detail-sheet';
@@ -62,6 +70,12 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   const [saved, setSaved] = useState(false);
   const [titleOpen, setTitleOpen] = useState(false);
   const recorded = useRef(false);
+
+  // Прокрутка карточки: по ней над кнопками проявляется плотная панель с названием (TopBar).
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y);
+  });
 
   // Скан записывается в историю один раз, с оценкой, которую пользователь увидел.
   const record = useCallback(
@@ -171,35 +185,48 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   const photographIngredients = (code: string) =>
     router.replace({ pathname: '/', params: { mode: 'ingredients', barcode: code } });
 
-  if (state.kind === 'loading') return <ProductSkeleton />;
+  if (state.kind === 'loading') {
+    return (
+      <Screen>
+        <TopBar />
+        <ProductSkeleton />
+      </Screen>
+    );
+  }
 
   if (state.kind === 'error') {
     return (
-      <CenteredState title={SERVER_ENABLED ? t('networkError') : t('networkErrorLocal')}>
-        <Button title={t('retry')} onPress={retry} />
-        {state.barcode ? (
-          <Button
-            title={t('scanIngredients')}
-            variant="secondary"
-            onPress={() => photographIngredients(state.barcode!)}
-          />
-        ) : null}
-      </CenteredState>
+      <Screen>
+        <TopBar />
+        <CenteredState title={SERVER_ENABLED ? t('networkError') : t('networkErrorLocal')}>
+          <Button title={t('retry')} onPress={retry} />
+          {state.barcode ? (
+            <Button
+              title={t('scanIngredients')}
+              variant="secondary"
+              onPress={() => photographIngredients(state.barcode!)}
+            />
+          ) : null}
+        </CenteredState>
+      </Screen>
     );
   }
 
   if (state.kind === 'not-found') {
     return (
-      <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
-        <View style={styles.notFound}>
-          <ThemedText variant="title2">{state.pending ? t('pendingTitle') : t('notFoundTitle')}</ThemedText>
-          <ThemedText tone="muted">
-            {state.pending ? t('pendingText') : SERVER_ENABLED ? t('notFoundText') : t('notFoundTextLocal')}
-          </ThemedText>
-          <Button title={t('scanIngredients')} onPress={() => photographIngredients(state.barcode)} />
-        </View>
-        {state.preview ? <CompositionView analysis={state.preview} /> : null}
-      </ScrollView>
+      <Screen>
+        <TopBar />
+        <ScrollView contentContainerStyle={styles.plainContent}>
+          <View style={styles.notFound}>
+            <ThemedText variant="title2">{state.pending ? t('pendingTitle') : t('notFoundTitle')}</ThemedText>
+            <ThemedText tone="muted">
+              {state.pending ? t('pendingText') : SERVER_ENABLED ? t('notFoundText') : t('notFoundTextLocal')}
+            </ThemedText>
+            <Button title={t('scanIngredients')} onPress={() => photographIngredients(state.barcode)} />
+          </View>
+          {state.preview ? <CompositionView analysis={state.preview} /> : null}
+        </ScrollView>
+      </Screen>
     );
   }
 
@@ -209,17 +236,19 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
     : ({ off: t('sourceOff'), local: t('sourceLocal') }[card!.source as string] ?? t('sourceCommunity'));
 
   return (
-    <>
-      <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
-        {offline ? (
-          <ThemedText variant="footnote" tone="muted" style={styles.center}>
-            {t('offlineCached')}
-          </ThemedText>
-        ) : null}
+    <Screen>
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
+        <ProductStage key={card!.images.front ?? 'none'} uri={card!.images.front} />
 
-        <View style={styles.header}>
-          <ProductThumb key={card!.images.front ?? 'none'} uri={card!.images.front} />
-          <View style={styles.headerText}>
+        {/* Лист с содержимым наплывает на сцену скруглёнными углами — как в образце блюда. */}
+        <View style={[styles.sheet, { backgroundColor: palette.background }]}>
+          {offline ? (
+            <ThemedText variant="footnote" tone="muted" style={styles.center}>
+              {t('offlineCached')}
+            </ThemedText>
+          ) : null}
+
+          <View style={styles.titleBlock}>
             {/* Названия из реестра бывают на десяток строк и уводят вердикт за экран:
                 сворачиваем до четырёх, нажатие показывает целиком. */}
             <ThemedText
@@ -233,56 +262,177 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
               {[card!.brand, card!.quantity, card!.barcode].filter(Boolean).join(' · ')}
             </ThemedText>
           </View>
-          {card!.barcode ? (
-            <FavoriteButton
-              saved={saved}
-              label={t(saved ? 'favoriteRemove' : 'favoriteAdd')}
-              onToggle={() => toggleFavorite(card!, userId).then(setSaved)}
-            />
-          ) : null}
-        </View>
 
-        {card!.facts?.isHalal || card!.facts?.onKzShelf ? (
-          <View style={styles.pills}>
-            {card!.facts.isHalal ? <Pill label={t('pillHalal')} icon="checkmark-circle" tint="teal" /> : null}
-            {card!.facts.onKzShelf ? <Pill label={t('pillKzShelf')} icon="storefront-outline" tint="blue" /> : null}
+          {card!.facts?.isHalal || card!.facts?.onKzShelf ? (
+            <View style={styles.pills}>
+              {card!.facts.isHalal ? <Pill label={t('pillHalal')} icon="checkmark-circle" tint="teal" /> : null}
+              {card!.facts.onKzShelf ? <Pill label={t('pillKzShelf')} icon="storefront-outline" tint="blue" /> : null}
+            </View>
+          ) : null}
+
+          <MacroTiles nutriments={card!.facts?.nutriments} />
+
+          {fit ? <FitBanner fit={fit} coverage={card!.classification.coverage} /> : null}
+
+          <RegistryNotice card={card!} />
+
+          <TabBar<Tab>
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'forMe', label: t('tabForMe') },
+              { value: 'health', label: t('tabHealth') },
+              { value: 'composition', label: t('tabComposition') },
+            ]}
+          />
+
+          {/* key — чтобы вкладка монтировалась заново и её карточки появлялись лесенкой (Stagger). */}
+          <View key={tab}>
+            {tab === 'forMe' && fit ? (
+              <ForMeTab card={card!} fit={fit} onSelect={setDetail} onShowAll={() => setTab('composition')} />
+            ) : null}
+            {tab === 'health' ? <HealthTab card={card!} /> : null}
+            {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} showScore={false} /> : null}
           </View>
-        ) : null}
 
-        {fit ? <FitBanner fit={fit} coverage={card!.classification.coverage} /> : null}
-
-        <RegistryNotice card={card!} />
-
-        <TabBar<Tab>
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: 'forMe', label: t('tabForMe') },
-            { value: 'health', label: t('tabHealth') },
-            { value: 'composition', label: t('tabComposition') },
-          ]}
-        />
-
-        {/* key — чтобы вкладка монтировалась заново и её карточки появлялись лесенкой (Stagger). */}
-        <View key={tab}>
-          {tab === 'forMe' && fit ? (
-            <ForMeTab card={card!} fit={fit} onSelect={setDetail} onShowAll={() => setTab('composition')} />
+          {isLocalCard(card!) && card!.barcode ? (
+            <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card!.barcode!)} />
           ) : null}
-          {tab === 'health' ? <HealthTab card={card!} /> : null}
-          {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} showScore={false} /> : null}
+
+          <ThemedText variant="caption" tone="muted" style={styles.center}>
+            {sourceLabel}
+          </ThemedText>
         </View>
+      </Animated.ScrollView>
 
-        {isLocalCard(card!) && card!.barcode ? (
-          <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card!.barcode!)} />
+      {/* Кнопки «назад» и «в избранное» висят над сценой и остаются на месте при прокрутке. */}
+      <TopBar floating scrollY={scrollY} title={card!.name}>
+        {card!.barcode ? (
+          <FavoriteButton
+            saved={saved}
+            label={t(saved ? 'favoriteRemove' : 'favoriteAdd')}
+            onToggle={() => toggleFavorite(card!, userId).then(setSaved)}
+          />
         ) : null}
-
-        <ThemedText variant="caption" tone="muted" style={styles.center}>
-          {sourceLabel}
-        </ThemedText>
-      </ScrollView>
+      </TopBar>
 
       <DetailSheet item={detail} onClose={() => setDetail(null)} />
-    </>
+    </Screen>
+  );
+}
+
+function Screen({ children }: { children: ReactNode }) {
+  const palette = usePalette();
+  return <View style={[styles.screen, { backgroundColor: palette.background }]}>{children}</View>;
+}
+
+/**
+ * Верхняя строка карточки: «назад» слева, действия справа — круглые «стеклянные» кнопки, как в образце.
+ * Системной шапки у карточки нет (её заменяет сцена с фото), поэтому «назад» рисуем сами; если идти
+ * некуда (открыли по ссылке), возвращаемся на «Главную». `floating` — поверх сцены, иначе — над содержимым.
+ *
+ * Над сценой панель прозрачная. Прокрутили — под кнопками проявляется плотный фон (иначе «стекло» на белых
+ * карточках не видно и стрелка налезает на текст), а когда название уходит под панель — оно появляется
+ * в ней. Прозрачность привязана к прокрутке, а не ко времени, поэтому «Уменьшение движения» её не касается.
+ */
+function TopBar({
+  floating,
+  scrollY,
+  title,
+  children,
+}: {
+  floating?: boolean;
+  scrollY?: SharedValue<number>;
+  title?: string | null;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/search'));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: scrollY ? interpolate(scrollY.get(), [SOLID_AT - spacing.xxl, SOLID_AT], [0, 1], Extrapolation.CLAMP) : 0,
+  }));
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: scrollY ? interpolate(scrollY.get(), [TITLE_AT, TITLE_AT + spacing.xl], [0, 1], Extrapolation.CLAMP) : 0,
+  }));
+  return (
+    <View
+      style={[styles.topBar, floating && styles.topBarFloating, { paddingTop: insets.top + spacing.sm }]}
+      pointerEvents="box-none"
+    >
+      {scrollY ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.backdrop, { backgroundColor: palette.background, borderBottomColor: palette.border }, backdropStyle]}
+        />
+      ) : null}
+      <GlassButton label={t('back')} onPress={back}>
+        <Ionicons name="chevron-back" size={24} color={palette.text} />
+      </GlassButton>
+      {/* Название в панели — подсказка глазам; диктор читает его в самой карточке. */}
+      {title ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.barTitle, titleStyle]}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <ThemedText variant="headline" numberOfLines={1} style={styles.center}>
+            {title}
+          </ThemedText>
+        </Animated.View>
+      ) : null}
+      {/* Правое место занято всегда, даже без сердечка, — чтобы название стояло по центру. */}
+      <View style={styles.barSlot}>{children}</View>
+    </View>
+  );
+}
+
+function GlassButton({
+  label,
+  onPress,
+  selected,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  selected?: boolean;
+  children: ReactNode;
+}) {
+  const palette = usePalette();
+  return (
+    <PressableScale
+      onPress={onPress}
+      hitSlop={spacing.xs}
+      scaleTo={0.92}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      style={[styles.glass, shadows.card, { backgroundColor: palette.glass, borderColor: palette.glassBorder }]}
+    >
+      {children}
+    </PressableScale>
+  );
+}
+
+/**
+ * Сцена с фото товара: пастельный градиент «мята → персик», фото на белом «блюде» с мягкой тенью —
+ * как тарелка с салатом в образце. Фото магазинов почти всегда на белом фоне, поэтому белое блюдо
+ * делает их частью сцены, а не вырезанной картинкой. Без фото — корзина на том же блюде.
+ */
+function ProductStage({ uri }: { uri?: string | null }) {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const [failed, setFailed] = useState(false);
+  const photo = !!uri && !failed;
+  return (
+    <View style={[styles.stage, { paddingTop: insets.top + STAGE_TOP }]}>
+      <HeroGradient />
+      <View style={[styles.plate, shadows.float, { backgroundColor: photo ? palette.photoBackdrop : palette.surface }]}>
+        <ProductThumb uri={uri} size={PLATE - spacing.xl} style={styles.plateThumb} onError={() => setFailed(true)} />
+      </View>
+    </View>
   );
 }
 
@@ -310,61 +460,68 @@ function FavoriteButton({ saved, label, onToggle }: { saved: boolean; label: str
   };
 
   return (
-    <Pressable
-      onPress={press}
-      hitSlop={spacing.xs}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: saved }}
-      style={styles.heart}
-    >
+    <GlassButton label={label} onPress={press} selected={saved}>
       <Animated.View style={popStyle}>
-        <Ionicons name={saved ? 'heart' : 'heart-outline'} size={28} color={saved ? palette.danger : palette.muted} />
+        <Ionicons name={saved ? 'heart' : 'heart-outline'} size={24} color={saved ? palette.danger : palette.text} />
       </Animated.View>
-    </Pressable>
+    </GlassButton>
   );
 }
 
-/**
- * Фото товара в плитке. Плитка есть всегда: без фото или если картинка не загрузилась
- * (магазины меняют ссылки) — значок вместо пустого места, и заголовок не «съезжает».
- */
-function ProductThumb({ uri }: { uri?: string | null }) {
-  const palette = usePalette();
-  const [failed, setFailed] = useState(false);
-  return (
-    <View style={[styles.thumb, { backgroundColor: palette.surfaceAlt }]} importantForAccessibility="no-hide-descendants">
-      {uri && !failed ? (
-        <Image
-          source={{ uri }}
-          style={styles.thumbImage}
-          contentFit="contain"
-          transition={150}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Ionicons name="basket-outline" size={30} color={palette.muted} />
-      )}
-    </View>
-  );
-}
+const PLATE = 196;
+/** Сцена: сверху место под кнопки, снизу — под наплыв листа. Без системной полосы, она у всех своя. */
+const STAGE_TOP = TOUCH_TARGET + spacing.md;
+const STAGE_BOTTOM = spacing.xxl + spacing.md;
+/** Строка кнопок: отступ, кнопка, отступ */
+const BAR = spacing.sm + TOUCH_TARGET + spacing.sm;
+const SHEET_TOP = STAGE_TOP + PLATE + STAGE_BOTTOM - radius.xl;
+/** Прокрутка, при которой край листа доходит до панели (фон плотный) и название уходит под неё */
+const SOLID_AT = SHEET_TOP - BAR;
+const TITLE_AT = SHEET_TOP + spacing.xl - BAR;
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
+  screen: { flex: 1 },
+  scroll: { paddingBottom: spacing.xxl * 2 },
+  plainContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
   center: { textAlign: 'center' },
-  header: { flexDirection: 'row', gap: spacing.lg, alignItems: 'center' },
-  thumb: {
-    width: 72,
-    height: 96,
-    borderRadius: radius.md,
-    overflow: 'hidden',
+  stage: { alignItems: 'center', paddingBottom: STAGE_BOTTOM, overflow: 'hidden' },
+  plate: {
+    width: PLATE,
+    height: PLATE,
+    borderRadius: radius.xl + spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Размер явно, а не absoluteFill: в браузере expo-image с absoluteFill застревает на «проявлении».
-  thumbImage: { width: '100%', height: '100%' },
-  headerText: { flex: 1, gap: spacing.xs },
-  heart: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
+  // Плитку фото заменяет само «блюдо»: своя подложка и рамка плитки здесь не нужны.
+  plateThumb: { backgroundColor: 'transparent', borderWidth: 0 },
+  sheet: {
+    marginTop: -radius.xl,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
+    gap: spacing.lg,
+  },
+  titleBlock: { gap: spacing.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   notFound: { gap: spacing.md, paddingVertical: spacing.lg },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  topBarFloating: { position: 'absolute', top: 0, left: 0, right: 0 },
+  backdrop: { ...StyleSheet.absoluteFill, borderBottomWidth: StyleSheet.hairlineWidth },
+  barTitle: { flex: 1, marginHorizontal: spacing.sm },
+  barSlot: { width: TOUCH_TARGET, height: TOUCH_TARGET },
+  glass: {
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    borderRadius: TOUCH_TARGET / 2,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

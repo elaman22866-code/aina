@@ -1,8 +1,8 @@
-// Градиенты на react-native-svg (входит в Expo Go): шапки экранов, плашка вердикта.
-// Отсюда же берёт свои помощники дашборд реестра.
+// Градиенты на react-native-svg (входит в Expo Go): пастельные шапки экранов, сцена с фото товара,
+// экран приветствия. Отсюда же берёт свои помощники дашборд реестра.
 
 import { useCallback, useId, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, useColorScheme, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { usePalette } from '@/theme';
@@ -31,10 +31,10 @@ export const gradientStyles = StyleSheet.create({
 });
 
 /**
- * Фон шапки: диагональ из глубокого синего в бирюзу, свечение в правом верхнем углу
- * и два мягких круга. Текст ставится слева сверху — там градиент темнее всего, и белый
- * текст читается с запасом. Цвета по умолчанию — из палитры, их можно заменить
- * (плашка вердикта рисует так свой цвет светофора).
+ * Пастельный фон «свежего» мира: диагональ из мятного в персиковый, розовое свечение в правом
+ * верхнем углу и два светлых пятна-блика — как в образцах. Текст на нём тёмный (в тёмной теме —
+ * светлый на глубоких зелёно-коричневых тонах), контраст от 4,7 : 1 по всей площади.
+ * Цвета можно заменить: `glow={null}` — без свечения, `circles={false}` — без бликов.
  */
 export function HeroGradient({
   from,
@@ -51,9 +51,12 @@ export function HeroGradient({
   circles?: boolean;
 }) {
   const palette = usePalette();
+  const darkScheme = useColorScheme() === 'dark';
   const id = useSvgId('hero');
   const [{ width, height }, onLayout] = useFillSize();
   const glowColor = glow === undefined ? palette.heroGlow : glow;
+  // Блики — белые: на пастели заметные, на тёмной подложке еле видные, чтобы не «серели».
+  const blob = darkScheme ? 0.035 : 0.42;
   return (
     <View style={gradientStyles.fillLayer} onLayout={onLayout}>
       {width > 0 ? (
@@ -64,9 +67,9 @@ export function HeroGradient({
               <Stop offset="1" stopColor={to ?? palette.heroTo} />
             </LinearGradient>
             {glowColor ? (
-              <RadialGradient id={`${id}-r`} cx="1" cy="0" r="1.2" fx="1" fy="0">
+              <RadialGradient id={`${id}-r`} cx="1" cy="0" r="1.1" fx="1" fy="0">
                 <Stop offset="0" stopColor={glowColor} stopOpacity={glowOpacity} />
-                <Stop offset="0.55" stopColor={glowColor} stopOpacity={0} />
+                <Stop offset="0.6" stopColor={glowColor} stopOpacity={0} />
               </RadialGradient>
             ) : null}
           </Defs>
@@ -74,8 +77,8 @@ export function HeroGradient({
           {glowColor ? <Rect width={width} height={height} fill={`url(#${id}-r)`} /> : null}
           {circles ? (
             <>
-              <Circle cx={width - 48} cy={height + 10} r={Math.min(120, height * 0.9)} fill="#FFFFFF" opacity={0.07} />
-              <Circle cx={width - 8} cy={height * 0.18} r={Math.min(56, height * 0.4)} fill="#FFFFFF" opacity={0.06} />
+              <Circle cx={width - 36} cy={height * 0.12} r={Math.min(72, height * 0.45)} fill="#FFFFFF" opacity={blob} />
+              <Circle cx={width * 0.08} cy={height + 24} r={Math.min(110, height * 0.8)} fill="#FFFFFF" opacity={blob * 0.7} />
             </>
           ) : null}
         </Svg>

@@ -1,88 +1,115 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PressableScale } from '@/components/pressable-scale';
 import { ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
+import { SectionTitle } from '@/components/ui';
 import { SERVER_ENABLED } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
-import { normalizeBarcode, searchProducts } from '@/lib/products';
+import { CATEGORIES, type CategoryKey, categoryByKey } from '@/lib/categories';
+import { normalizeBarcode, searchCategory, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
 import { ListsScreen, ProductRow } from '@/screens/lists';
-import { HERO_INK, radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
+import { radius, shadows, spacing, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 const MIN_QUERY = 2;
 
 /**
- * Поиск и «мои товары» на одной вкладке. Пока строка пуста, под ней история сканов
- * и избранное — экран не пустует и сразу учит, что здесь найдётся. Начали печатать — результаты.
+ * «Главная»: приветствие, поиск, категории и «мои товары» на одной вкладке, как в образцах.
+ * Пока строка пуста — плитки категорий, под ними история сканов и избранное: экран не пустует
+ * и сразу учит, что здесь найдётся. Начали печатать или выбрали категорию — результаты.
  */
 export function SearchScreen() {
   const t = useT();
   const palette = usePalette();
   const { profile } = useProfile();
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<CategoryKey | null>(null);
   const [items, setItems] = useState<ProductSummary[]>([]);
   const [offline, setOffline] = useState(false);
   const [searched, setSearched] = useState(false);
 
   const trimmed = query.trim();
   const short = trimmed.length < MIN_QUERY;
+  const browsing = category !== null || !short;
 
   useEffect(() => {
-    if (short) return;
-    const q = trimmed;
+    if (!browsing) return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await searchProducts(q, profile.lang);
-        if (!cancelled) {
-          setItems(result.items);
-          setOffline(result.offline);
+    // Категорию показываем сразу; набранный текст — после паузы, чтобы не искать на каждую букву.
+    const timer = setTimeout(
+      async () => {
+        try {
+          const result = category
+            ? { items: await searchCategory(categoryByKey(category)), offline: false }
+            : await searchProducts(trimmed, profile.lang);
+          if (!cancelled) {
+            setItems(result.items);
+            setOffline(result.offline);
+          }
+        } catch {
+          if (!cancelled) setItems([]);
+        } finally {
+          if (!cancelled) setSearched(true);
         }
-      } catch {
-        if (!cancelled) setItems([]);
-      } finally {
-        if (!cancelled) setSearched(true);
-      }
-    }, 350);
+      },
+      category ? 0 : 350,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [trimmed, short, profile.lang]);
+  }, [trimmed, browsing, category, profile.lang]);
+
+  function type(text: string) {
+    setQuery(text);
+    setCategory(null);
+  }
+
+  function pick(key: CategoryKey) {
+    setSearched(false);
+    setItems([]);
+    setCategory(key);
+    setQuery(t(categoryByKey(key).label));
+  }
 
   // Введённый штрихкод можно сразу найти в Open Food Facts, даже если его нет среди сохранённых.
-  const typedBarcode = normalizeBarcode(trimmed);
-  const note = offline ? t('searchOffline') : !SERVER_ENABLED && !short ? t('searchLocal') : null;
+  const typedBarcode = category ? null : normalizeBarcode(trimmed);
+  const note = offline ? t('searchOffline') : !SERVER_ENABLED && !short && !category ? t('searchLocal') : null;
+  const firstName = profile.displayName?.trim().split(/\s+/)[0];
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      {/* Поле поиска — прямо в градиентной шапке, как в реестре: белое на цветном. */}
-      <ScreenHero title={t('tabSearch')} subtitle={t('heroSearchSubtitle')}>
-        <View style={[styles.field, { backgroundColor: HERO_INK.field }]}>
-          <Ionicons name="search" size={18} color={HERO_INK.fieldMuted} />
+      <ScreenHero
+        title={firstName ? t('homeGreetingName', { name: firstName }) : t('homeGreeting')}
+        subtitle={t('homeSubtitle')}
+        right={<ProfileButton label={t('tabProfile')} initial={firstName?.[0]} />}
+      >
+        <View style={[styles.field, shadows.card, { backgroundColor: palette.surface, borderColor: palette.glassBorder }]}>
+          <Ionicons name="search" size={20} color={palette.muted} />
           <TextInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={type}
             placeholder={t('searchPlaceholder')}
-            placeholderTextColor={HERO_INK.fieldMuted}
+            placeholderTextColor={palette.muted}
             autoCorrect={false}
             returnKeyType="search"
-            style={[styles.input, { color: HERO_INK.fieldText }]}
+            style={[styles.input, { color: palette.text }]}
             accessibilityLabel={t('searchPlaceholder')}
           />
           {query ? (
             <Pressable
-              onPress={() => setQuery('')}
+              onPress={() => type('')}
               hitSlop={spacing.md}
               accessibilityRole="button"
               accessibilityLabel={t('cancel')}
               style={styles.clear}
             >
-              <Ionicons name="close-circle" size={18} color={HERO_INK.fieldMuted} />
+              <Ionicons name="close-circle" size={20} color={palette.muted} />
             </Pressable>
           ) : null}
         </View>
@@ -97,6 +124,7 @@ export function SearchScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.barcode,
+            shadows.card,
             { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border },
           ]}
           onPress={() => router.push({ pathname: '/barcode/[code]', params: { code: typedBarcode } })}
@@ -110,18 +138,17 @@ export function SearchScreen() {
         </Pressable>
       ) : null}
 
-      {short ? (
-        <ListsScreen />
-      ) : (
+      {browsing ? (
         <FlatList
           data={items}
           keyExtractor={(p) => p.id}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          contentContainerStyle={styles.results}
           ListEmptyComponent={
             searched && !typedBarcode ? (
               <ThemedText tone="muted" style={[styles.center, styles.empty]}>
-                {t('searchEmpty')}
+                {category ? t('categoryEmpty') : t('searchEmpty')}
               </ThemedText>
             ) : null
           }
@@ -131,14 +158,80 @@ export function SearchScreen() {
               name={item.name ?? item.barcode ?? '—'}
               subtitle={[item.brand, item.barcode].filter(Boolean).join(' · ')}
               score={item.score}
+              image={item.image}
+              barcode={item.barcode}
               onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
             />
           )}
         />
+      ) : (
+        <ListsScreen header={<CategoryStrip onPick={pick} />} />
       )}
     </View>
   );
 }
+
+/** Кнопка профиля в шапке — как аватар в правом верхнем углу образца: буква имени или силуэт. */
+function ProfileButton({ label, initial }: { label: string; initial?: string }) {
+  const palette = usePalette();
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.navigate('/profile')}
+      scaleTo={0.92}
+      hitSlop={spacing.xs}
+      style={[styles.avatar, shadows.card, { backgroundColor: palette.glass, borderColor: palette.glassBorder }]}
+    >
+      {initial ? (
+        <ThemedText variant="headline" color={palette.accentInk}>
+          {initial.toUpperCase()}
+        </ThemedText>
+      ) : (
+        <Ionicons name="person" size={20} color={palette.accentInk} />
+      )}
+    </PressableScale>
+  );
+}
+
+/**
+ * Категории — круглые плитки с эмодзи, как «Salads · Bowls · Smoothies» в образце. Эмодзи вместо
+ * фотографий: живая «еда» без загрузки картинок, в любой теме. Подложки — не-светофорные оттенки.
+ */
+function CategoryStrip({ onPick }: { onPick: (key: CategoryKey) => void }) {
+  const t = useT();
+  const tints = useTints();
+  return (
+    <View style={styles.categories}>
+      <View style={styles.categoriesTitle}>
+        <SectionTitle>{t('homeCategories')}</SectionTitle>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {CATEGORIES.map((category) => (
+          <PressableScale
+            key={category.key}
+            onPress={() => onPick(category.key)}
+            accessibilityRole="button"
+            accessibilityLabel={t(category.label)}
+            scaleTo={0.94}
+            style={styles.tile}
+          >
+            <View style={[styles.tileCircle, { backgroundColor: tints[category.tint].soft }]}>
+              <Text style={styles.emoji} allowFontScaling={false} importantForAccessibility="no" accessibilityElementsHidden>
+                {category.emoji}
+              </Text>
+            </View>
+            <ThemedText variant="caption" style={styles.tileLabel} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+              {t(category.label)}
+            </ThemedText>
+          </PressableScale>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const TILE = 64;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -146,9 +239,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: TOUCH_TARGET,
-    paddingHorizontal: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
+    borderWidth: 1,
   },
   note: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   // Только размер шрифта: lineHeight у однострочного поля на iOS сдвигает текст вверх.
@@ -160,12 +254,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     marginHorizontal: spacing.lg,
-    marginVertical: spacing.md,
+    marginTop: spacing.lg,
     paddingHorizontal: spacing.lg,
     minHeight: TOUCH_TARGET + spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
   grow: { flex: 1 },
-  empty: { paddingVertical: spacing.xl },
+  results: { paddingTop: spacing.lg, paddingBottom: spacing.xxl * 2 },
+  empty: { paddingVertical: spacing.xl, paddingHorizontal: spacing.lg },
+  avatar: {
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    borderRadius: TOUCH_TARGET / 2,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categories: { gap: spacing.md },
+  categoriesTitle: { paddingHorizontal: spacing.lg },
+  strip: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  tile: { width: TILE + spacing.sm, alignItems: 'center', gap: spacing.xs },
+  tileCircle: { width: TILE, height: TILE, borderRadius: TILE / 2, alignItems: 'center', justifyContent: 'center' },
+  emoji: { fontSize: 30, lineHeight: 36 },
+  tileLabel: { textAlign: 'center', fontWeight: '600' },
 });

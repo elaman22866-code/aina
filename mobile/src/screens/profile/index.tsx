@@ -1,8 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { HeroStat, ScreenHero } from '@/components/screen-hero';
+import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle, Segmented } from '@/components/ui';
 import { ALLERGEN_CODES, AVOID_CODES, DIET_CODES, type Lang, SERVER_ENABLED } from '@/constants';
 import { useAuth } from '@/hooks/use-auth';
@@ -102,9 +104,39 @@ export function ProfileScreen() {
     ]);
   }
 
+  const name = profile.displayName?.trim() || (session ? null : t('profileGuestName'));
+  const initial = profile.displayName?.trim()[0]?.toUpperCase();
+
   return (
     <ScrollView style={{ backgroundColor: palette.background }} keyboardShouldPersistTaps="handled">
       <ScreenHero title={t('tabProfile')} subtitle={t('heroProfileSubtitle')}>
+        {/* Кто вы — как карточка пользователя в образце: аватар, имя, почта. Без аккаунта — «Гость». */}
+        {accountsEnabled ? (
+          <View style={styles.who}>
+            <View style={[styles.avatar, { backgroundColor: palette.surface, borderColor: palette.glassBorder }]}>
+              {initial ? (
+                <ThemedText variant="title2" color={palette.accentInk}>
+                  {initial}
+                </ThemedText>
+              ) : (
+                <Ionicons name="person" size={28} color={palette.accentInk} />
+              )}
+            </View>
+            <View style={styles.whoText}>
+              {name ? (
+                <ThemedText variant="headline" numberOfLines={1}>
+                  {name}
+                </ThemedText>
+              ) : null}
+              {/* Почта — только у вошедших; гостю всё объясняет карточка «Аккаунт» ниже. */}
+              {session?.user.email ? (
+                <ThemedText variant="footnote" tone="muted" numberOfLines={1}>
+                  {session.user.email}
+                </ThemedText>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
         <View style={styles.stats}>
           <HeroStat icon="time-outline" value={stats.history} label={t('listsScans')} />
           <HeroStat icon="heart-outline" value={stats.favorites} label={t('listsFavorites')} />
@@ -280,6 +312,9 @@ function SwitchRow({ label, value, onToggle }: { label: string; value: boolean; 
 }
 
 const styles = StyleSheet.create({
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  avatar: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  whoText: { flex: 1, gap: 2 },
   stats: { flexDirection: 'row', gap: spacing.sm },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
   switchRow: {

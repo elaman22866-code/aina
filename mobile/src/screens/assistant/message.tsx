@@ -3,12 +3,11 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
-import { HeroGradient } from '@/components/gradient';
 import { RiskDot, ScorePill } from '@/components/score-badge';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
 import type { ProductBrief } from '@/lib/assistant/tools';
-import { HERO_INK, motion, radius, spacing, TOUCH_TARGET, usePalette } from '@/theme';
+import { motion, radius, shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
 import { TypingDots } from './typing-dots';
 import type { ChatItem } from './use-chat';
@@ -24,14 +23,18 @@ const MESSAGE_ENTER = FadeInDown.duration(motion.enter).easing(motion.easing);
 const PENDING_ENTER = FadeIn.duration(motion.base);
 
 /**
- * «Лицо» ассистента у каждого ответа: градиентный кружок с искрами — тот же градиент, что у шапок.
+ * «Лицо» ассистента у каждого ответа: зелёный кружок с искрами — фирменный цвет приложения.
  * Сразу видно, где говорит ассистент, а где вы, даже при беглом пролистывании.
  */
 function AssistantAvatar() {
+  const palette = usePalette();
   return (
-    <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <HeroGradient circles={false} />
-      <Ionicons name="sparkles" size={15} color={HERO_INK.text} />
+    <View
+      style={[styles.avatar, { backgroundColor: palette.accent }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Ionicons name="sparkles" size={15} color={palette.onAccent} />
     </View>
   );
 }
@@ -41,11 +44,10 @@ export function ChatMessage({ item }: { item: ChatItem }) {
   const palette = usePalette();
 
   if (item.role === 'user') {
-    // Ваш вопрос — в фирменном градиенте: он «ваш», а ответ ассистента — на светлой карточке.
+    // Ваш вопрос — на фирменном зелёном: он «ваш», а ответ ассистента — на белой карточке.
     return (
-      <Animated.View entering={MESSAGE_ENTER} style={[styles.bubble, styles.user]}>
-        <HeroGradient circles={false} glow={null} />
-        <ThemedText color={HERO_INK.text} selectable>
+      <Animated.View entering={MESSAGE_ENTER} style={[styles.bubble, styles.user, { backgroundColor: palette.accent }]}>
+        <ThemedText color={palette.onAccent} selectable>
           {item.text}
         </ThemedText>
       </Animated.View>
@@ -70,7 +72,9 @@ export function ChatMessage({ item }: { item: ChatItem }) {
   return (
     <Animated.View entering={MESSAGE_ENTER} style={styles.assistantRow}>
       <AssistantAvatar />
-      <View style={[styles.bubble, styles.assistant, styles.grow, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <View
+        style={[styles.bubble, styles.assistant, styles.grow, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      >
         <ThemedText selectable>{item.text}</ThemedText>
         {item.products.length ? (
           <View style={[styles.products, { borderColor: palette.border }]}>
@@ -132,8 +136,7 @@ function ProductRow({ product }: { product: ProductBrief }) {
 
 const styles = StyleSheet.create({
   bubble: { borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
-  // overflow — чтобы градиент вопроса не выходил за скруглённые углы пузыря.
-  user: { alignSelf: 'flex-end', maxWidth: '85%', borderBottomRightRadius: radius.sm, overflow: 'hidden' },
+  user: { alignSelf: 'flex-end', maxWidth: '85%', borderBottomRightRadius: radius.sm },
   assistant: { borderWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.sm },
   assistantRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   grow: { flex: 1 },

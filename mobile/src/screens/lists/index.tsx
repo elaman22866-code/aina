@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { type ReactElement, useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 
+import { ProductThumb } from '@/components/product-thumb';
 import { RiskDot, riskLabelKey, ScorePill } from '@/components/score-badge';
 import { TabBar } from '@/components/tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -16,15 +17,16 @@ import { formatDateTime, formatDay, formatTime } from '@/lib/format';
 import { groupByDay, latestPerProduct } from '@/lib/history';
 import { syncHistory } from '@/lib/sync';
 import type { ScanRecord } from '@/lib/types';
-import { spacing, usePalette } from '@/theme';
+import { radius, shadows, spacing, usePalette } from '@/theme';
 
 type Tab = 'scans' | 'favorites';
 
 /**
  * Просмотренное и сохранённое. Оба списка живут на телефоне и работают без сети.
- * Своей вкладки у них нет: это то, что видно во вкладке «Поиск», пока строка поиска пуста.
+ * Своей вкладки у них нет: это то, что видно на «Главной», пока строка поиска пуста.
+ * `header` — блок над переключателем (категории «Главной»): он прокручивается вместе со списком.
  */
-export function ListsScreen() {
+export function ListsScreen({ header }: { header?: ReactElement }) {
   const t = useT();
   const palette = usePalette();
   const [tab, setTab] = useState<Tab>('scans');
@@ -46,20 +48,28 @@ export function ListsScreen() {
     setRefreshing(false);
   }
 
+  const top = (
+    <View style={styles.top}>
+      {header}
+      <View style={styles.tabs}>
+        <TabBar<Tab>
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'scans', label: t('listsScans') },
+            { value: 'favorites', label: t('listsFavorites') },
+          ]}
+        />
+      </View>
+    </View>
+  );
+
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <TabBar<Tab>
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: 'scans', label: t('listsScans') },
-          { value: 'favorites', label: t('listsFavorites') },
-        ]}
-      />
       {tab === 'scans' ? (
-        <ScanList scans={scans} refreshing={refreshing} onRefresh={refresh} />
+        <ScanList scans={scans} header={top} refreshing={refreshing} onRefresh={refresh} />
       ) : (
-        <FavoriteList favorites={favorites} onChanged={load} />
+        <FavoriteList favorites={favorites} header={top} onChanged={load} />
       )}
     </View>
   );
@@ -67,18 +77,18 @@ export function ListsScreen() {
 
 function ScanList({
   scans,
+  header,
   refreshing,
   onRefresh,
 }: {
   scans: ScanRecord[];
+  header: ReactElement;
   refreshing: boolean;
   onRefresh: () => void;
 }) {
   const t = useT();
   const palette = usePalette();
   const { profile } = useProfile();
-
-  if (!scans.length) return <EmptyState icon="time-outline" title={t('listsScans')} text={t('historyEmpty')} />;
 
   // По дням: «Сегодня», «Вчера», дальше дата. В строке остаётся только время — день уже в заголовке.
   const sections = groupByDay(latestPerProduct(scans), (s) => new Date(s.scanned_at)).map((group) => ({
@@ -91,10 +101,14 @@ function ScanList({
     <SectionList
       sections={sections}
       keyExtractor={(s) => s.id}
+      ListHeaderComponent={header}
+      ListEmptyComponent={<EmptyState icon="time-outline" title={t('listsScans')} text={t('historyEmpty')} fill={false} />}
+      contentContainerStyle={styles.listContent}
+      stickySectionHeadersEnabled={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       renderSectionHeader={({ section }) => (
         <View style={[styles.dayHeader, { backgroundColor: palette.background }]}>
-          <ThemedText variant="section" tone="muted" accessibilityRole="header">
+          <ThemedText variant="headline" accessibilityRole="header">
             {section.title}
           </ThemedText>
         </View>
@@ -103,6 +117,7 @@ function ScanList({
         <ProductRow
           risk={item.risk ?? 'unknown'}
           name={item.name ?? item.barcode ?? '—'}
+          barcode={item.barcode}
           subtitle={
             formatTime(new Date(item.scanned_at), profile.lang) +
             (item.submission_id && !item.product_id ? ` · ${t('historyPending')}` : '')
@@ -115,30 +130,31 @@ function ScanList({
   );
 }
 
-function FavoriteList({ favorites, onChanged }: { favorites: FavoriteRow[]; onChanged: () => void }) {
+function FavoriteList({ favorites, header, onChanged }: { favorites: FavoriteRow[]; header: ReactElement; onChanged: () => void }) {
   const t = useT();
   const { profile } = useProfile();
-
-  if (!favorites.length) {
-    return (
-      <EmptyState
-        icon="heart-outline"
-        title={t('listsFavorites')}
-        text={t('favoritesEmpty')}
-        action={{ title: t('tabScanner'), onPress: () => router.push('/(tabs)') }}
-      />
-    );
-  }
 
   return (
     <FlatList
       data={favorites}
       keyExtractor={(f) => f.barcode}
+      ListHeaderComponent={header}
+      ListEmptyComponent={
+        <EmptyState
+          icon="heart-outline"
+          title={t('listsFavorites')}
+          text={t('favoritesEmpty')}
+          action={{ title: t('tabScanner'), onPress: () => router.push('/(tabs)') }}
+          fill={false}
+        />
+      }
+      contentContainerStyle={styles.listContent}
       refreshControl={<RefreshControl refreshing={false} onRefresh={onChanged} />}
       renderItem={({ item }) => (
         <ProductRow
           risk={item.risk ?? 'unknown'}
           name={item.name ?? item.barcode}
+          barcode={item.barcode}
           subtitle={formatDateTime(new Date(item.added_at), profile.lang)}
           score={item.score}
           onPress={() => open(item.product_id, item.barcode)}
@@ -149,21 +165,27 @@ function FavoriteList({ favorites, onChanged }: { favorites: FavoriteRow[]; onCh
 }
 
 /**
- * Строка товара в списках и в результатах поиска: светофор, название, подпись и оценка.
- * Цвет точки дублирует подпись оценки для экранного диктора — цвет не единственный носитель.
- * `risk: null` — товар ещё не оценивали: точки нет, место под неё остаётся, строки не пляшут.
+ * Строка товара в списках и в результатах поиска — белая карточка, как в образце: фото слева,
+ * название и подпись, оценка «таблеткой» справа. Точка светофора — в углу фото; она дублирует
+ * оценку, а для экранного диктора вердикт проговаривается словами — цвет не единственный носитель.
+ * `risk: null` — товар ещё не оценивали: точки нет вовсе (серая значила бы «мало данных»).
  */
 export function ProductRow({
   risk,
   name,
   subtitle,
   score,
+  image,
+  barcode,
   onPress,
 }: {
   risk: Risk | null;
   name: string;
   subtitle: string;
   score: number | null;
+  /** Фото, если уже известно; иначе ищется в каталоге по штрихкоду */
+  image?: string | null;
+  barcode?: string | null;
   onPress: () => void;
 }) {
   const t = useT();
@@ -175,13 +197,21 @@ export function ProductRow({
       accessibilityLabel={`${name}, ${subtitle}${verdict}${score != null ? `, ${t('fitScore', { score })}` : ''}`}
       style={({ pressed }) => [
         styles.row,
-        { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderBottomColor: palette.border },
+        shadows.card,
+        { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border },
       ]}
       onPress={onPress}
     >
-      {risk ? <RiskDot risk={risk} size={14} /> : <View style={styles.noDot} />}
+      <View>
+        <ProductThumb uri={image} barcode={barcode} size={56} />
+        {risk ? (
+          <View style={[styles.dot, { borderColor: palette.surface }]}>
+            <RiskDot risk={risk} size={12} />
+          </View>
+        ) : null}
+      </View>
       <View style={styles.body}>
-        <ThemedText variant="callout" numberOfLines={2}>
+        <ThemedText variant="callout" numberOfLines={2} style={styles.name}>
           {name}
         </ThemedText>
         <ThemedText variant="footnote" tone="muted" numberOfLines={1}>
@@ -194,7 +224,6 @@ export function ProductRow({
   );
 }
 
-
 function open(productId: string | null, barcode: string | null) {
   if (productId) router.push({ pathname: '/product/[id]', params: { id: productId } });
   else if (barcode) router.push({ pathname: '/barcode/[code]', params: { code: barcode } });
@@ -202,16 +231,23 @@ function open(productId: string | null, barcode: string | null) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  dayHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
+  top: { gap: spacing.lg, paddingTop: spacing.lg },
+  tabs: { paddingHorizontal: spacing.lg },
+  listContent: { paddingBottom: spacing.xxl * 2 },
+  dayHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    minHeight: 56,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+    padding: spacing.sm,
+    paddingRight: spacing.md,
+    minHeight: 72,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
   },
+  dot: { position: 'absolute', right: -3, bottom: -3, borderWidth: 2, borderRadius: 8 },
   body: { flex: 1, gap: 2 },
-  noDot: { width: 14 },
+  name: { fontWeight: '600' },
 });

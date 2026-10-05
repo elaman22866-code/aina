@@ -4,18 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 
-import {
-  HERO_INK,
-  type Palette,
-  radius,
-  shadows,
-  spacing,
-  type Tint,
-  TOUCH_TARGET,
-  typography,
-  usePalette,
-  useTints,
-} from '@/theme';
+import { type Palette, radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 import { HeroGradient } from './gradient';
 import { PressableScale } from './pressable-scale';
@@ -24,10 +13,11 @@ import { ThemedText } from './themed-text';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /**
- * `onHero` и `onHeroGhost` — для кнопок поверх градиента (экран приветствия): белая кнопка
- * с фирменным текстом и полупрозрачная «стеклянная» с белым.
+ * `primary` — главное действие экрана, сочный зелёный. `secondary` — второе действие: мягкая зелёная
+ * подложка и тёмно-зелёный текст. `danger` — необратимое (удалить данные). `plain` — белая кнопка
+ * поверх пастели (экран приветствия).
  */
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'onHero' | 'onHeroGhost';
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'plain';
 type ButtonSize = 'md' | 'sm';
 
 function buttonLook(variant: ButtonVariant, palette: Palette) {
@@ -37,11 +27,9 @@ function buttonLook(variant: ButtonVariant, palette: Palette) {
     case 'danger':
       return { background: palette.danger, border: palette.danger, color: palette.onAccent };
     case 'secondary':
-      return { background: 'transparent', border: palette.accent, color: palette.accent };
-    case 'onHero':
-      return { background: '#FFFFFF', border: '#FFFFFF', color: HERO_INK.button };
-    case 'onHeroGhost':
-      return { background: HERO_INK.glass, border: HERO_INK.glassBorder, color: HERO_INK.text };
+      return { background: palette.accentSoft, border: palette.accentSoft, color: palette.accentInk };
+    case 'plain':
+      return { background: palette.surface, border: palette.border, color: palette.text };
   }
 }
 
@@ -83,6 +71,7 @@ export function Button({
         styles.button,
         small && styles.buttonSmall,
         { backgroundColor: look.background, borderColor: look.border },
+        variant === 'primary' && !disabled && shadows.card,
         disabled && styles.disabled,
         style,
       ]}
@@ -94,7 +83,7 @@ export function Button({
           {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={look.color} /> : null}
           <Text
             maxFontSizeMultiplier={1.6}
-            style={[small ? typography.subhead : typography.headline, { color: look.color, fontWeight: '600' }]}
+            style={[small ? typography.subhead : typography.headline, { color: look.color, fontWeight: '700' }]}
           >
             {title}
           </Text>
@@ -104,6 +93,7 @@ export function Button({
   );
 }
 
+/** Белая карточка с крупным скруглением и мягкой тенью — основной строительный блок экранов. */
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const palette = usePalette();
   return (
@@ -114,34 +104,47 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 }
 
 /** Значок раздела в мягкой цветной подложке: подсказывает, где ты, и красит экран без шума. */
-export function IconBadge({ icon, tint, size = 26 }: { icon: IconName; tint: Tint; size?: number }) {
+export function IconBadge({ icon, tint, size = 30 }: { icon: IconName; tint: Tint; size?: number }) {
   const tints = useTints();
   return (
     <View
-      style={[styles.badge, { width: size, height: size, backgroundColor: tints[tint].soft }]}
+      style={[styles.badge, { width: size, height: size, borderRadius: Math.round(size / 3), backgroundColor: tints[tint].soft }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Ionicons name={icon} size={Math.round(size * 0.58)} color={tints[tint].ink} />
+      <Ionicons name={icon} size={Math.round(size * 0.55)} color={tints[tint].ink} />
     </View>
   );
 }
 
-/** Подпись раздела: заглавными, при желании — со значком своего цвета слева. */
-export function SectionTitle({ children, icon, tint = 'teal' }: { children: ReactNode; icon?: IconName; tint?: Tint }) {
-  if (!icon) {
-    return (
-      <ThemedText variant="section" tone="muted">
-        {children}
-      </ThemedText>
-    );
-  }
+/**
+ * Заголовок раздела: жирный, обычным регистром, при желании — со значком своего цвета слева
+ * и ссылкой справа («Все», «Сбросить»), как «Popular Meals · See All» в образцах.
+ */
+export function SectionTitle({
+  children,
+  icon,
+  tint = 'teal',
+  action,
+}: {
+  children: ReactNode;
+  icon?: IconName;
+  tint?: Tint;
+  action?: { label: string; onPress: () => void };
+}) {
   return (
     <View style={styles.sectionRow}>
-      <IconBadge icon={icon} tint={tint} />
-      <ThemedText variant="section" tone="muted" style={styles.flex}>
+      {icon ? <IconBadge icon={icon} tint={tint} /> : null}
+      <ThemedText variant="headline" style={styles.flex} accessibilityRole="header">
         {children}
       </ThemedText>
+      {action ? (
+        <Pressable onPress={action.onPress} hitSlop={spacing.sm} accessibilityRole="button" style={styles.sectionAction}>
+          <ThemedText variant="subhead" tone="accent" style={styles.bold}>
+            {action.label}
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -163,13 +166,14 @@ const floatStyles = css.create({
 });
 
 /**
- * Значок пустого экрана: градиентный круг, который еле заметно «дышит» вверх-вниз. Пустой
+ * Значок пустого экрана: пастельный круг, который еле заметно «дышит» вверх-вниз. Пустой
  * экран видят редко — здесь можно позволить себе характер. Петля встаёт на паузу, когда экран
  * не в фокусе, и не запускается при «Уменьшении движения».
  */
 function FloatingIcon({ icon }: { icon: IconName }) {
   const reduced = useReducedMotion();
   const focused = useIsFocused();
+  const palette = usePalette();
   return (
     <Animated.View
       style={[styles.floatIcon, !reduced && floatStyles.float, !reduced && !focused && floatStyles.paused]}
@@ -177,7 +181,7 @@ function FloatingIcon({ icon }: { icon: IconName }) {
       importantForAccessibility="no-hide-descendants"
     >
       <HeroGradient circles={false} />
-      <Ionicons name={icon} size={30} color="#FFFFFF" />
+      <Ionicons name={icon} size={32} color={palette.accentInk} />
     </Animated.View>
   );
 }
@@ -187,15 +191,18 @@ export function CenteredState({
   title,
   text,
   children,
+  fill = true,
 }: {
   icon?: IconName;
   title?: string;
   text?: string;
   children?: ReactNode;
+  /** false — внутри списка: блок не растягивается на весь экран, а стоит под заголовком списка */
+  fill?: boolean;
 }) {
   const palette = usePalette();
   return (
-    <View style={[styles.centered, { backgroundColor: palette.background }]}>
+    <View style={[styles.centered, fill ? [styles.fill, { backgroundColor: palette.background }] : styles.inline]}>
       {icon ? <FloatingIcon icon={icon} /> : null}
       {title || text ? (
         <View style={styles.centeredText}>
@@ -222,14 +229,16 @@ export function EmptyState({
   title,
   text,
   action,
+  fill,
 }: {
   icon?: IconName;
   title: string;
   text?: string;
   action?: { title: string; onPress: () => void };
+  fill?: boolean;
 }) {
   return (
-    <CenteredState icon={icon} title={title} text={text}>
+    <CenteredState icon={icon} title={title} text={text} fill={fill}>
       {action ? <Button title={action.title} variant="secondary" size="sm" onPress={action.onPress} /> : null}
     </CenteredState>
   );
@@ -252,7 +261,7 @@ export function Loading({ label }: { label?: string }) {
 /**
  * Переключатель из нескольких вариантов.
  * `overlay` — поверх камеры: тёмная подложка в обеих темах. `surface` — внутри карточки:
- * светлая дорожка из палитры и выбранный вариант «приподнят», как системный segmented control.
+ * дорожка-«таблетка», выбранный вариант залит фирменным зелёным, как Day / Week в образце.
  */
 export function Segmented<T extends string>({
   options,
@@ -268,10 +277,7 @@ export function Segmented<T extends string>({
   const palette = usePalette();
   const surface = tone === 'surface';
   return (
-    <View
-      style={[styles.segmented, surface && { backgroundColor: palette.surfaceAlt, borderRadius: radius.md }]}
-      accessibilityRole="tablist"
-    >
+    <View style={[styles.segmented, surface && { backgroundColor: palette.surfaceAlt }]} accessibilityRole="tablist">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -283,7 +289,7 @@ export function Segmented<T extends string>({
             style={[
               styles.segment,
               surface && styles.segmentSurface,
-              active && (surface ? [shadows.card, { backgroundColor: palette.surface }] : styles.segmentActive),
+              active && (surface ? { backgroundColor: palette.accent } : styles.segmentActive),
             ]}
           >
             <Text
@@ -291,7 +297,7 @@ export function Segmented<T extends string>({
               style={[
                 styles.segmentText,
                 active && styles.segmentTextActive,
-                surface && { color: active ? palette.accent : palette.muted },
+                surface && { color: active ? palette.onAccent : palette.muted },
               ]}
             >
               {option.label}
@@ -305,39 +311,43 @@ export function Segmented<T extends string>({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     paddingHorizontal: spacing.xl,
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSmall: { minHeight: TOUCH_TARGET, paddingHorizontal: spacing.lg, borderRadius: radius.sm },
+  buttonSmall: { minHeight: TOUCH_TARGET, paddingHorizontal: spacing.lg, borderRadius: radius.md },
   disabled: { opacity: 0.45 },
-  card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.lg, gap: spacing.md },
-  badge: { borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: spacing.lg, gap: spacing.md },
+  badge: { alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  sectionAction: { minHeight: 32, justifyContent: 'center' },
+  bold: { fontWeight: '700' },
   flex: { flex: 1 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+  centered: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+  fill: { flex: 1 },
+  inline: { paddingVertical: spacing.xxl },
   centeredText: { gap: spacing.xs, maxWidth: 320 },
   center: { textAlign: 'center' },
   floatIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
   },
   // Переключатель поверх камеры — тёмная полупрозрачная подложка в обеих темах.
-  segmented: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: radius.lg, padding: 4 },
-  segment: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radius.lg },
+  segmented: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: radius.pill, padding: 4 },
+  segment: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radius.pill },
   segmentActive: { backgroundColor: '#FFFFFF' },
-  // Внутри карточки варианты делят дорожку поровну, как системный переключатель.
-  segmentSurface: { flex: 1, alignItems: 'center', borderRadius: radius.sm },
+  // Внутри карточки варианты делят дорожку поровну.
+  segmentSurface: { flex: 1, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
   segmentText: { ...typography.subhead, color: '#FFFFFF', fontWeight: '600' },
   segmentTextActive: { color: '#13201B' },
 });

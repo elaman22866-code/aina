@@ -1,21 +1,22 @@
-// Цвета дашборда «Реестр нарушений». Перенесены из исходного дашборда (артефакт «Нарушения
-// пищевой продукции 2025–2026») как есть, для светлой и тёмной темы: сине-бирюзовая шапка,
-// золотой цвет выбора, свои цвета видов нарушений и категорий. Остальные экраны их не используют.
+// Цвета дашборда «Реестр нарушений». Данные — как в исходном дашборде (артефакт «Нарушения пищевой
+// продукции 2025–2026»): золотой цвет выбора, свои цвета видов нарушений, категорий, годов и карты.
+// «Хром» — фон, линии, акцент выбора и шапка — с 05.10.2026 из «свежего» мира приложения: кремово-мятный
+// фон, зелёный акцент и глубокая зелёная шапка с белым текстом. Остальные экраны эти цвета не используют.
 
 import { useColorScheme } from 'react-native';
 
 const light = {
-  background: '#EEF4F8',
+  background: '#F5F8F1',
   surface: '#FFFFFF',
-  surfaceAlt: '#F1F6FA',
-  line: '#DCE6EE',
-  lineStrong: '#B9CAD8',
-  text: '#0F1C2B',
-  textAlt: '#43546A',
-  muted: '#7A8A9C',
-  accent: '#0087B8',
-  accentSoft: '#DCF1FA',
-  accentInk: '#005F82',
+  surfaceAlt: '#F1F5EC',
+  line: '#E1E9DA',
+  lineStrong: '#C3D2B9',
+  text: '#16241A',
+  textAlt: '#3F5145',
+  muted: '#5B6B60',
+  accent: '#3B7F22',
+  accentSoft: '#E4F1D8',
+  accentInk: '#2F6A1A',
   gold: '#F2A900',
   goldSoft: '#FFF1C9',
   goldInk: '#8A5D00',
@@ -32,9 +33,10 @@ const light = {
   ],
   year2025: '#00A3C4',
   year2026: '#F2A900',
-  heroFrom: '#006D9C',
-  heroTo: '#00A3C4',
-  heroGlow: '#18B58F',
+  /** Шапка: глубокий зелёный слева сверху (белый текст 7,8 : 1) уходит в сочный, в углу — лаймовое свечение */
+  heroFrom: '#245C1B',
+  heroTo: '#4D9A2F',
+  heroGlow: '#A9D96E',
   /** Верхние полосы пяти карточек итогов, по порядку */
   kpi: ['#2A78D6', '#7A4FD6', '#E07A00', '#5B6B7E', '#E0263F'],
   mapEmpty: '#DFE8EF',
@@ -43,17 +45,17 @@ const light = {
 };
 
 const dark: typeof light = {
-  background: '#0B141D',
-  surface: '#111E2A',
-  surfaceAlt: '#172636',
-  line: '#213447',
-  lineStrong: '#33495F',
-  text: '#EEF5FB',
-  textAlt: '#B3C3D3',
-  muted: '#7F93A8',
-  accent: '#35C2EB',
-  accentSoft: '#0F3447',
-  accentInk: '#8FDCF5',
+  background: '#0F1712',
+  surface: '#16211A',
+  surfaceAlt: '#1D2B22',
+  line: '#273A2E',
+  lineStrong: '#3A5143',
+  text: '#E9F2EB',
+  textAlt: '#B6C7BB',
+  muted: '#9DB1A4',
+  accent: '#8CCF68',
+  accentSoft: '#213A22',
+  accentInk: '#8CCF68',
   gold: '#FFC233',
   goldSoft: '#3A2E0E',
   goldInk: '#FFD978',
@@ -68,9 +70,9 @@ const dark: typeof light = {
   ],
   year2025: '#27B7D6',
   year2026: '#FFC233',
-  heroFrom: '#063A55',
-  heroTo: '#075E78',
-  heroGlow: '#0B6B57',
+  heroFrom: '#123A16',
+  heroTo: '#2B5E1F',
+  heroGlow: '#4E8A33',
   kpi: ['#5B9CF0', '#A88BF0', '#FFA43A', '#9FB1C4', '#FF5D73'],
   mapEmpty: '#1B2C3C',
   mapLow: '#15506B',
@@ -87,8 +89,8 @@ export const REGISTRY_HERO = {
   field: 'rgba(255,255,255,0.96)',
   /** Снятый фильтр («таблетка» с крестиком) */
   chip: 'rgba(255,255,255,0.95)',
-  fieldText: '#0F1C2B',
-  fieldPlaceholder: '#7A8A9C',
+  fieldText: '#16241A',
+  fieldPlaceholder: '#5B6B60',
   segment: 'rgba(255,255,255,0.14)',
   segmentBorder: 'rgba(255,255,255,0.35)',
   /** Текст на золотом фоне — выбранный год, главная кнопка */

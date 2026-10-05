@@ -5,12 +5,12 @@
 export {
   BRAND,
   FIT_COLORS,
-  HERO_INK,
   NOVA_COLORS,
   NUTRISCORE_COLORS,
   type Palette,
   RISK_COLORS,
   type Tint,
+  useMacroColors,
   usePalette,
   useRiskSoft,
   useTints,

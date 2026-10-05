@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Donut } from '@/components/donut';
 import { GradeScale, type ScaleStep } from '@/components/grade-scale';
 import { NutrientBar } from '@/components/nutrient-bar';
 import { Stagger } from '@/components/stagger';
@@ -10,9 +11,9 @@ import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
 import { formatNumber } from '@/lib/format';
 import { estimateNova } from '@/lib/nova';
-import { intakeShare, type NutrientLevel, nutrientLevel } from '@/lib/nutrition';
+import { type EnergyPart, energySplit, intakeShare, type Macro, type NutrientLevel, nutrientLevel } from '@/lib/nutrition';
 import type { Nutriments, ProductCard } from '@/lib/types';
-import { NOVA_COLORS, NUTRISCORE_COLORS, RISK_COLORS, spacing, usePalette } from '@/theme';
+import { NOVA_COLORS, NUTRISCORE_COLORS, RISK_COLORS, spacing, useMacroColors, usePalette } from '@/theme';
 
 /** Без этих значений Nutri-Score не посчитать; клетчатка и доля фруктов необязательны. */
 const NUTRISCORE_NEEDS: { key: keyof Nutriments; label: keyof Messages }[] = [
@@ -81,6 +82,7 @@ export function HealthTab({ card }: { card: ProductCard }) {
   const knownGrade = grade && NUTRISCORE_COLORS[grade] ? grade : null;
   const missingForScore = NUTRISCORE_NEEDS.filter((need) => nutriments?.[need.key] == null);
   const signs = estimate?.markers.slice(0, SHOWN_SIGNS).join(', ');
+  const split = nutriments ? energySplit(nutriments) : null;
 
   return (
     <Stagger>
@@ -144,6 +146,8 @@ export function HealthTab({ card }: { card: ProductCard }) {
         )}
       </Card>
 
+      {split ? <EnergySplitCard parts={split} energy={nutriments?.energyKcal ?? null} /> : null}
+
       <Card>
         <SectionTitle icon="bar-chart-outline" tint="blue">
           {`${t('nutritionTitle')} · ${t('per100g')}`}
@@ -162,6 +166,62 @@ export function HealthTab({ card }: { card: ProductCard }) {
         )}
       </Card>
     </Stagger>
+  );
+}
+
+const MACRO_LABEL: Record<Macro, keyof Messages> = {
+  proteins: 'nutrientProteins',
+  fat: 'nutrientFat',
+  carbohydrates: 'nutrientCarbohydrates',
+};
+
+/**
+ * «Откуда калории» — пончик долей энергии белков, жиров и углеводов, в центре калорийность на 100 г,
+ * справа легенда: вещество, проценты и граммы. Как «Nutrition Breakdown» в образце. Цвета веществ —
+ * те же, что у меток плиток БЖУ под названием товара.
+ */
+function EnergySplitCard({ parts, energy }: { parts: EnergyPart[]; energy: number | null }) {
+  const t = useT();
+  const macro = useMacroColors();
+  const { profile } = useProfile();
+  const total = energy ?? parts.reduce((sum, part) => sum + part.kcal, 0);
+  const describe = parts.map((part) => `${t(MACRO_LABEL[part.key])} ${t('energyPercent', { percent: part.percent })}`).join(', ');
+
+  return (
+    <Card>
+      <SectionTitle icon="pie-chart-outline" tint="pink">
+        {t('energySplitTitle')}
+      </SectionTitle>
+      <View style={styles.split}>
+        <Donut segments={parts.map((part) => ({ key: part.key, value: part.kcal, color: macro[part.key] }))} label={describe}>
+          <ThemedText variant="title2" style={styles.value} maxFontSizeMultiplier={1.2}>
+            {formatNumber(Math.round(total), profile.lang)}
+          </ThemedText>
+          <ThemedText variant="caption" tone="muted" maxFontSizeMultiplier={1.2}>
+            {t('unitKcal')}
+          </ThemedText>
+        </Donut>
+        <View style={styles.legend}>
+          {parts.map((part) => (
+            <View key={part.key} style={styles.legendRow} accessible accessibilityLabel={`${t(MACRO_LABEL[part.key])}: ${t('energyPercent', { percent: part.percent })}`}>
+              <View style={[styles.legendDot, { backgroundColor: macro[part.key] }]} />
+              <View style={styles.flex}>
+                <ThemedText variant="callout">{t(MACRO_LABEL[part.key])}</ThemedText>
+                <ThemedText variant="footnote" tone="muted">
+                  {`${formatNumber(part.grams, profile.lang)} ${t('unitGram')}`}
+                </ThemedText>
+              </View>
+              <ThemedText variant="headline" style={styles.value}>
+                {t('energyPercent', { percent: part.percent })}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      </View>
+      <ThemedText variant="caption" tone="muted">
+        {t('energySplitHint')}
+      </ThemedText>
+    </Card>
   );
 }
 
@@ -218,6 +278,10 @@ function NutrientRow({ row, amount }: { row: (typeof ROWS)[number]; amount: numb
 }
 
 const styles = StyleSheet.create({
+  split: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  legend: { flex: 1, gap: spacing.md },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  legendDot: { width: 12, height: 12, borderRadius: 6 },
   note: { gap: spacing.xs },
   row: { gap: spacing.xs + 2, paddingVertical: spacing.xs },
   indent: { paddingLeft: spacing.lg },
