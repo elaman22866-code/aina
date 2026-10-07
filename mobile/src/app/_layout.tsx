@@ -99,6 +99,7 @@ function RootStack() {
       <Stack.Screen name="barcode/[code]" options={productScreen} />
       <Stack.Screen name="product/[id]" options={productScreen} />
       <Stack.Screen name="compose" options={{ title: t('composeTitle') }} />
+      <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
     </Stack>
   );
 }

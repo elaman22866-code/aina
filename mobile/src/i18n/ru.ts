@@ -502,6 +502,28 @@ export const ru = {
   energyPercent: '{percent} %',
   profileGuestName: 'Гость',
   welcomeHeadline: 'Знайте, что вы едите',
+  newsTitle: 'Новости',
+  newsHomeTitle: 'Новости о продуктах',
+  newsAll: 'Все',
+  newsTopicSafety: 'Безопасность',
+  newsTopicPrices: 'Цены',
+  newsTopicLaw: 'Законы',
+  newsTopicMarket: 'Рынок',
+  newsJustNow: 'только что',
+  newsMinutesAgo: '{n} мин назад',
+  newsHoursAgo: '{n} ч назад',
+  newsYesterday: 'вчера',
+  newsOpenHint: 'Откроет статью на сайте издания',
+  newsUpdated: 'Обновлено в {time}',
+  newsLoading: 'Загружаем новости…',
+  newsOffline: 'Нет связи — показаны сохранённые новости',
+  newsEmpty: 'Свежих новостей о продуктах пока нет',
+  newsEmptyTopic: 'В этой рубрике за последние недели новостей нет',
+  newsError: 'Не удалось загрузить новости. Потяните список вниз, чтобы повторить.',
+  newsRetry: 'Не удалось загрузить новости. Нажмите, чтобы повторить.',
+  newsWeb: 'В веб-версии новости не загружаются: сайты изданий не отдают ленты браузеру. Откройте приложение на телефоне.',
+  newsNote:
+    'Новости о продуктах питания в Казахстане за последние недели. Заголовки отобраны автоматически по словам из открытых лент (Google News, Tengrinews, Kazinform, NUR.KZ, Kursiv, Inbusiness, Orda.kz) — изредка попадается лишнее. Нажмите на новость, чтобы прочитать её на сайте издания.',
 };
 
 export type Messages = typeof ru;

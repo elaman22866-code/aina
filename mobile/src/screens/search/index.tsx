@@ -1,13 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { NewsCard } from '@/components/news';
 import { PressableScale } from '@/components/pressable-scale';
 import { ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { SectionTitle } from '@/components/ui';
 import { SERVER_ENABLED } from '@/constants';
+import { useNews } from '@/hooks/use-news';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { CATEGORIES, type CategoryKey, categoryByKey } from '@/lib/categories';
@@ -165,7 +177,14 @@ export function SearchScreen() {
           )}
         />
       ) : (
-        <ListsScreen header={<CategoryStrip onPick={pick} />} />
+        <ListsScreen
+          header={
+            <View style={styles.homeBlocks}>
+              <CategoryStrip onPick={pick} />
+              <NewsStrip />
+            </View>
+          }
+        />
       )}
     </View>
   );
@@ -231,6 +250,56 @@ function CategoryStrip({ onPick }: { onPick: (key: CategoryKey) => void }) {
   );
 }
 
+/**
+ * Свежие новости о продуктах в Казахстане — лентой карточек, как «Popular Meals» в образце; «Все» —
+ * полный список с рубриками. Блок виден всегда: пока лента грузится — «Загружаем…», не загрузилась —
+ * сообщение и повтор по нажатию (в разработке — с причиной), иначе новость о блоке не узнать.
+ */
+function NewsStrip() {
+  const t = useT();
+  const palette = usePalette();
+  const { width } = useWindowDimensions();
+  const { feed, loading, refresh } = useNews();
+  const items = feed?.items.slice(0, NEWS_ON_HOME) ?? [];
+  // Следующая карточка выглядывает из-за края — видно, что ленту можно листать.
+  const cardWidth = Math.min(300, Math.round(width * 0.76));
+
+  let placeholder: ReactNode = null;
+  if (!items.length) {
+    const failed = !loading && feed?.offline;
+    placeholder = (
+      <Pressable
+        onPress={failed ? refresh : undefined}
+        disabled={!failed}
+        accessibilityRole={failed ? 'button' : undefined}
+        style={[styles.newsPlaceholder, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      >
+        {loading || !feed ? <ActivityIndicator color={palette.accent} /> : null}
+        <ThemedText variant="footnote" tone="muted" style={styles.grow}>
+          {loading || !feed ? t('newsLoading') : failed ? t('newsRetry') : t('newsEmpty')}
+          {failed && __DEV__ && feed?.error ? `\n${feed.error}` : ''}
+        </ThemedText>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.categories}>
+      <View style={styles.categoriesTitle}>
+        <SectionTitle action={{ label: t('newsAll'), onPress: () => router.push('/news') }}>{t('newsHomeTitle')}</SectionTitle>
+      </View>
+      {placeholder ?? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.newsStrip}>
+          {items.map((item) => (
+            <NewsCard key={item.link} item={item} width={cardWidth} />
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const NEWS_ON_HOME = 6;
 const TILE = 64;
 
 const styles = StyleSheet.create({
@@ -271,7 +340,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  homeBlocks: { gap: spacing.xl },
   categories: { gap: spacing.md },
+  // Снизу немного места: иначе ScrollView обрезает тень карточек.
+  newsStrip: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
+  newsPlaceholder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    padding: spacing.lg,
+    minHeight: TOUCH_TARGET + spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   categoriesTitle: { paddingHorizontal: spacing.lg },
   strip: { paddingHorizontal: spacing.lg, gap: spacing.md },
   tile: { width: TILE + spacing.sm, alignItems: 'center', gap: spacing.xs },
