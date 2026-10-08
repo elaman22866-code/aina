@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { afterFallback, fromAnthropic, toAnthropicMessages } from './anthropic-format.ts';
 import { readConfig } from './config.ts';
-import { fromOpenAi, openAiProvider, toOpenAiMessages } from './openai.ts';
+import { chatProvider, fromOpenAi, toOpenAiMessages } from './openai.ts';
 import type { WireMessage } from './protocol.ts';
 
 const THINKING = { type: 'thinking', thinking: '', signature: 'sig-abc' };
@@ -127,9 +127,15 @@ test('OpenAI: ответ, отказ и оборванные аргументы'
     message: {
       text: '',
       calls: [{ id: 'call_1', name: 'get_product', input: { barcode: '1' } }],
-      raw: { provider: 'openai', model: 'gpt-5.4-mini', content: null },
+      raw: {
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+        content: [{ id: 'call_1', type: 'function', function: { name: 'get_product', arguments: '{"barcode":"1"}' } }],
+      },
     },
   });
+  const text = fromOpenAi({ model: 'm', choices: [{ finish_reason: 'stop', message: { content: ' Готово ' } }] });
+  assert.deepEqual(text, { kind: 'ok', message: { text: 'Готово', calls: [], raw: { provider: 'openai', model: 'm', content: null } } });
   assert.deepEqual(fromOpenAi({ choices: [{ message: { content: null, refusal: 'no' } }] }), { kind: 'refusal' });
   assert.equal(
     fromOpenAi({
@@ -142,7 +148,7 @@ test('OpenAI: ответ, отказ и оборванные аргументы'
 test('OpenAI: HTTP-ошибки превращаются в понятные коды', async () => {
   const statusOf = async (status: number) => {
     const fake = (async () => new Response('{"error":{}}', { status })) as typeof fetch;
-    const result = await openAiProvider('sk-test', 'gpt-5.4-mini', fake).complete({ system: 's', tools: [], messages: [] });
+    const result = await chatProvider('openai', 'sk-test', 'gpt-5.4-mini', fake).complete({ system: 's', tools: [], messages: [] });
     return result.kind === 'error' ? result.error : result.kind;
   };
   assert.equal(await statusOf(401), 'config');
@@ -157,7 +163,7 @@ test('OpenAI: запрос несёт ключ только в заголовк�
     sent = { url, init };
     return Response.json({ model: 'm', choices: [{ finish_reason: 'stop', message: { content: 'Готово' } }] });
   }) as unknown as typeof fetch;
-  const result = await openAiProvider('sk-test', 'gpt-5.4-mini', fake).complete({
+  const result = await chatProvider('openai', 'sk-test', 'gpt-5.4-mini', fake).complete({
     system: 'SYSTEM',
     tools: [{ name: 'get_product', description: 'd', input_schema: { type: 'object' } }],
     messages: [{ role: 'user', text: 'привет' }],
@@ -169,6 +175,69 @@ test('OpenAI: запрос несёт ключ только в заголовк�
   const body = JSON.parse(init.body as string);
   assert.equal(body.model, 'gpt-5.4-mini');
   assert.deepEqual(body.tools[0], { type: 'function', function: { name: 'get_product', description: 'd', parameters: { type: 'object' } } });
+});
+
+// ---------------------------------------------------------------- Gemini
+
+const SIGNED_CALL = {
+  id: 'function-call-1',
+  type: 'function',
+  function: { name: 'search_products', arguments: '{"query":"шоколад"}' },
+  extra_content: { google: { thought_signature: 'CvcQAdHN2O==' } },
+};
+
+test('Gemini: подпись размышлений уходит обратно вместе с вызовом', () => {
+  const answer = fromOpenAi(
+    { model: 'gemini-3.5-flash-lite', choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [SIGNED_CALL] } }] },
+    'gemini',
+  );
+  assert.equal(answer.kind, 'ok');
+  if (answer.kind !== 'ok') return;
+  assert.deepEqual(answer.message.calls, [{ id: 'function-call-1', name: 'search_products', input: { query: 'шоколад' } }]);
+  assert.deepEqual(answer.message.raw, { provider: 'gemini', model: 'gemini-3.5-flash-lite', content: [SIGNED_CALL] });
+
+  const history: WireMessage[] = [
+    conversation[0],
+    { role: 'assistant', ...answer.message },
+    { role: 'tool', results: [{ id: 'function-call-1', content: '{"found":3}' }] },
+  ];
+  const [, , assistant, tool] = toOpenAiMessages('SYSTEM', history, 'gemini');
+  assert.deepEqual(assistant, { role: 'assistant', content: null, tool_calls: [SIGNED_CALL] });
+  assert.deepEqual(tool, { role: 'tool', tool_call_id: 'function-call-1', content: '{"found":3}' });
+});
+
+test('Gemini: чужие или не совпавшие сырые вызовы не берутся — вызовы пересобираются', () => {
+  const calls = [{ id: 'function-call-1', name: 'search_products', input: { query: 'шоколад' } }];
+  const rebuilt = [{ id: 'function-call-1', type: 'function', function: { name: 'search_products', arguments: '{"query":"шоколад"}' } }];
+  const toolCalls = (raw: { provider: string; model: string; content: unknown }) => {
+    const [, , assistant] = toOpenAiMessages('S', [conversation[0], { role: 'assistant', text: '', calls, raw }], 'gemini');
+    return (assistant as { tool_calls?: unknown }).tool_calls;
+  };
+  assert.deepEqual(toolCalls({ provider: 'openai', model: 'x', content: [SIGNED_CALL] }), rebuilt);
+  assert.deepEqual(toolCalls({ provider: 'gemini', model: 'x', content: [{ ...SIGNED_CALL, id: 'other' }] }), rebuilt);
+  assert.deepEqual(toolCalls({ provider: 'gemini', model: 'x', content: 'мусор' }), rebuilt);
+});
+
+test('Gemini: свой адрес, а неверный ключ и чужая страна — настройка, а не сбой', async () => {
+  let url = '';
+  const reply = (status: number, body: string) =>
+    (async (target: string) => {
+      url = target;
+      return new Response(body, { status });
+    }) as unknown as typeof fetch;
+  const errorOf = async (status: number, body: string) => {
+    const result = await chatProvider('gemini', 'key', 'gemini-3.5-flash-lite', reply(status, body)).complete({
+      system: 's',
+      tools: [],
+      messages: [{ role: 'user', text: 'привет' }],
+    });
+    return result.kind === 'error' ? result.error : result.kind;
+  };
+  assert.equal(await errorOf(400, '[{"error":{"message":"API key not valid. Please pass a valid API key."}}]'), 'config');
+  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+  assert.equal(await errorOf(400, '[{"error":{"message":"User location is not supported for the API use."}}]'), 'config');
+  assert.equal(await errorOf(400, '[{"error":{"message":"Invalid JSON payload"}}]'), 'bad_request');
+  assert.equal(await errorOf(429, '[{"error":{"status":"RESOURCE_EXHAUSTED"}}]'), 'busy');
 });
 
 // ---------------------------------------------------------------- настройки
@@ -197,4 +266,10 @@ test('настройки: OpenAI и дневной лимит', () => {
   );
   assert.deepEqual(config, { provider: 'openai', apiKey: 'sk', model: 'gpt-5.4-mini', effort: null, dailyLimit: 20 });
   assert.equal(readConfig((name) => ({ ASSISTANT_DAILY_LIMIT: 'много' })[name]).dailyLimit, 50);
+});
+
+test('настройки: Gemini — бесплатная Flash-Lite по умолчанию, ключ GEMINI_API_KEY', () => {
+  const config = readConfig((name) => ({ ASSISTANT_PROVIDER: ' gemini ', GEMINI_API_KEY: 'AIza' })[name]);
+  assert.deepEqual(config, { provider: 'gemini', apiKey: 'AIza', model: 'gemini-3.5-flash-lite', effort: null, dailyLimit: 50 });
+  assert.equal(readConfig((name) => ({ ASSISTANT_PROVIDER: 'gemini', OPENAI_API_KEY: 'sk' })[name]).provider, null);
 });

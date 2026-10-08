@@ -115,15 +115,34 @@ Edge Function (её секреты живут в Supabase, не в репози�
    ```
 
    `<ref>` — часть адреса проекта: `https://<ref>.supabase.co`.
-3. **Ключ нейросети** — одна из двух команд:
+3. **Ключ нейросети** — одна из трёх команд:
 
    ```bash
+   npx supabase secrets set --project-ref <ref> ASSISTANT_PROVIDER=gemini GEMINI_API_KEY=AIza...
    npx supabase secrets set --project-ref <ref> ASSISTANT_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-...
    npx supabase secrets set --project-ref <ref> ASSISTANT_PROVIDER=openai OPENAI_API_KEY=sk-...
    ```
 
    То же самое можно сделать в Dashboard → Edge Functions → **Secrets**. Секреты действуют
    сразу, повторно разворачивать функцию не нужно.
+
+### Бесплатно: Gemini
+
+Ключ Gemini бесплатный и без карты: [aistudio.google.com](https://aistudio.google.com) → войти
+аккаунтом Google (нужно 18+) → **Get API key** → Create API key. Казахстан в списке стран,
+где Gemini API доступен. По умолчанию модель `gemini-3.5-flash-lite` — у неё самый большой
+бесплатный запас запросов.
+
+Что важно знать о бесплатном уровне (условия Gemini API):
+
+- **запас общий на весь проект Google**, а не на человека: сотни запросов в день у Flash-Lite
+  и порядка двадцати у Flash. Точные цифры — в AI Studio → Rate limits. Кончился запас —
+  функция отвечает «занято», и приложение до завтра отвечает правилами;
+- **Google может использовать вопросы и ответы для улучшения своих продуктов, их могут читать
+  люди**; условия просят не отправлять личные данные. В разговор попадают вопрос, данные
+  товаров из каталога и совпадения с аллергенами профиля (`for_you`) — без имени и почты, но
+  для настоящих пользователей лучше платный уровень: тот же ключ, в AI Studio включить оплату.
+  Flash-Lite стоит копейки, и на платном уровне данные для обучения не берутся.
 
 Проверка: войдите в приложение, задайте вопрос на вкладке «Ассистент» — под ответом будет
 «Ответ ИИ по данным каталога» (без нейросети — «Ответ по каталогу на телефоне»).
@@ -136,7 +155,7 @@ Edge Function (её секреты живут в Supabase, не в репози�
 
 | Секрет | По умолчанию | Что меняет |
 |---|---|---|
-| `ASSISTANT_MODEL` | `claude-opus-5` / `gpt-5.4-mini` | Модель. Для Claude подешевле — `claude-sonnet-5` или `claude-haiku-4-5` |
+| `ASSISTANT_MODEL` | `gemini-3.5-flash-lite` / `claude-opus-5` / `gpt-5.4-mini` | Модель. Gemini поумнее — `gemini-3.8-flash` (бесплатных запросов меньше); для Claude подешевле — `claude-sonnet-5` или `claude-haiku-4-5` |
 | `ASSISTANT_EFFORT` | `low` (только для модели по умолчанию) | Уровень усилий Claude: `low`, `medium`, `high`. Для своей модели передаётся, только если задан |
 | `ASSISTANT_DAILY_LIMIT` | `50` | Вызовов нейросети на человека в сутки (по времени Казахстана) |
 

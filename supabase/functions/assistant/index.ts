@@ -2,8 +2,8 @@
 //
 // - Пускает только вошедших: JWT проверяют шлюз (verify_jwt) и обёртка withSupabase.
 // - Считает дневной лимит в assistant_usage (функция use_assistant_request, ключом service_role).
-// - Провайдер и ключ — из секретов: ASSISTANT_PROVIDER = anthropic | openai и ANTHROPIC_API_KEY
-//   или OPENAI_API_KEY. Ключа нет — отвечает not_configured, и приложение отвечает само.
+// - Провайдер и ключ — из секретов: ASSISTANT_PROVIDER = anthropic | openai | gemini и ANTHROPIC_API_KEY,
+//   OPENAI_API_KEY или GEMINI_API_KEY. Ключа нет — отвечает not_configured, и приложение отвечает само.
 // - Инструменты выполняет телефон: функция лишь передаёт модели их описания и результаты.
 //
 // Развёртывание и секреты — supabase/README.md, раздел «Ассистент».
@@ -13,7 +13,7 @@ import { withSupabase } from 'npm:@supabase/server@1.8.1';
 import { anthropicProvider } from './anthropic.ts';
 import { readConfig } from './config.ts';
 import { handleAssistant } from './handler.ts';
-import { openAiProvider } from './openai.ts';
+import { chatProvider } from './openai.ts';
 import type { Provider } from './provider.ts';
 
 // Секреты читаются при каждом запросе: `supabase secrets set` действует без повторного развёртывания.
@@ -24,7 +24,7 @@ function provider(): { provider: Provider | null; dailyLimit: number } {
     provider:
       config.provider === 'anthropic'
         ? anthropicProvider(config.apiKey, config.model, config.effort)
-        : openAiProvider(config.apiKey, config.model),
+        : chatProvider(config.provider, config.apiKey, config.model),
     dailyLimit: config.dailyLimit,
   };
 }
