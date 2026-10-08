@@ -5,6 +5,10 @@ export type NewsSource = {
   url: string;
   /** Казахстанское издание: «Казахстан» в заголовке для отбора не нужен */
   kz: boolean;
+  /** `telegram` — публичный канал: страница `t.me/s/<канал>` вместо RSS. По умолчанию RSS. */
+  kind?: 'rss' | 'telegram';
+  /** Подпись автора под постами канала */
+  author?: string;
 };
 
 const googleNews = (query: string) =>
@@ -15,6 +19,9 @@ const googleNews = (query: string) =>
  * и продукты в целом), остальное — общие ленты крупных изданий; лишнее отсекает `judgeNews`.
  * Все ленты открытые, без ключей; проверено 07.10.2026. Ленты Zakon.kz, Informburo, Kapital и Vlast
  * не отвечают (404/403) — их новости приходят через Google News.
+ *
+ * Qaz Food Safety — канал эксперта по пищевой безопасности Лауры Аутелеевой (PhD); из него берём
+ * разборы о еде, а не всё подряд (поздравления и учёбу отсекает тот же `judgeNews`). Проверено 08.10.2026.
  */
 export const NEWS_SOURCES: NewsSource[] = [
   {
@@ -39,4 +46,12 @@ export const NEWS_SOURCES: NewsSource[] = [
   { id: 'kursiv', name: 'Kursiv', url: 'https://kz.kursiv.media/feed/', kz: true },
   { id: 'inbusiness', name: 'Inbusiness.kz', url: 'https://inbusiness.kz/ru/rss', kz: true },
   { id: 'orda', name: 'Orda.kz', url: 'https://orda.kz/feed/', kz: true },
+  {
+    id: 'qazfoodsafety',
+    name: 'Qaz Food Safety',
+    url: 'https://t.me/s/QazFoodSafety',
+    kz: true,
+    kind: 'telegram',
+    author: 'Аутелеева Л.Т.',
+  },
 ];

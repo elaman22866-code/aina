@@ -1,7 +1,8 @@
 import { getMeta, setMeta } from '../db';
-import { mergeNews, newsFromFeed, type NewsItem } from './collect';
+import { mergeNews, newsFromFeed, newsFromTelegram, type NewsItem } from './collect';
 import { NEWS_SOURCES, type NewsSource } from './sources';
 
+export { type ChatRow, chatRows, dayStart } from './chat';
 export type { NewsItem } from './collect';
 export type { NewsTopic } from './filter';
 
@@ -15,7 +16,9 @@ export type NewsFeed = {
   error?: string;
 };
 
-const CACHE_KEY = 'news.v1';
+// v2 — новости с постами канала Telegram: прежний кэш без них не держим ни минуты.
+const CACHE_KEY = 'news.v2';
+const SEEN_KEY = 'news.seen';
 const TIMEOUT_MS = 12_000;
 /** Сохранённая лента свежее получаса — заново не грузим. */
 export const NEWS_STALE_MS = 30 * 60 * 1000;
@@ -36,7 +39,8 @@ async function fetchFeed(source: NewsSource): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(source.url, { signal: controller.signal, headers: { accept: 'application/rss+xml, application/xml, text/xml' } });
+    const accept = source.kind === 'telegram' ? 'text/html' : 'application/rss+xml, application/xml, text/xml';
+    const response = await fetch(source.url, { signal: controller.signal, headers: { accept } });
     if (!response.ok) throw new Error(`${source.id}: HTTP ${response.status}`);
     return await response.text();
   } finally {
@@ -62,7 +66,8 @@ let inflight: Promise<NewsFeed> | null = null;
 /** Одна лента: загрузка и разбор. Сбой одного источника — не сбой ленты. */
 async function loadSource(source: NewsSource, now: number): Promise<NewsItem[] | { error: string }> {
   try {
-    return newsFromFeed(source, await fetchFeed(source), now);
+    const body = await fetchFeed(source);
+    return source.kind === 'telegram' ? newsFromTelegram(source, body, now) : newsFromFeed(source, body, now);
   } catch (error) {
     const message = `${source.id}: ${error instanceof Error ? error.message : String(error)}`;
     if (__DEV__) console.warn(`[news] ${message}`);
@@ -83,4 +88,18 @@ async function loadFresh(): Promise<NewsFeed> {
   await setMeta(CACHE_KEY, JSON.stringify({ items, fetchedAt: now })).catch(() => {});
   if (__DEV__) console.log(`[news] ${fresh.length}/${NEWS_SOURCES.length} источников, ${items.length} новостей`);
   return { items, fetchedAt: now, offline: false };
+}
+
+/** Когда ленту открывали последний раз — от этого считаются непрочитанные на «Главной». */
+export async function newsSeenAt(): Promise<number | null> {
+  try {
+    const at = Number(await getMeta(SEEN_KEY));
+    return at > 0 ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function markNewsSeen(at = Date.now()) {
+  await setMeta(SEEN_KEY, String(at)).catch(() => {});
 }

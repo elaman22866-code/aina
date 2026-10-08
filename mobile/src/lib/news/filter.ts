@@ -36,6 +36,7 @@ const FOOD_STEMS = [
   'кондитер', 'конфет', 'шоколад', 'гречк', 'пшениц', 'зерн', 'фастфуд', 'гриб', 'кумыс', 'шубат', 'творог',
   'творож', 'иогурт', 'кефир', 'маионез', 'кетчуп', 'консервы', 'консервов', 'консервирова', 'сгущ', 'сливоч',
   'сливк', 'халал', 'бакале', 'сельхозярмарк', 'бургер', 'пицц', 'шашлык', 'бешбармак', 'ролл',
+  'клубник', 'ягод', 'баранин', 'говядин', 'конин', 'свинин', 'орех', 'сельд', 'селедк',
 ];
 /** Начала, похожие на еду, но про другое: «продуктивный», «грибковый». */
 const NOT_FOOD_STEMS = ['продуктив', 'грибк'];
@@ -90,8 +91,10 @@ const FOREIGN_WORDS = [
 /**
  * Новость о продуктах в Казахстане — её тема, иначе `null`.
  * `fromKz` — заголовок из казахстанского издания: там «Казахстан» в заголовке обычно не пишут.
+ * `expert` — канал казахстанского эксперта: страну не проверяем вовсе, его разборы о ВОЗ или
+ * чужих исследованиях — тоже для здешнего читателя.
  */
-export function judgeNews(title: string, fromKz: boolean): NewsTopic | null {
+export function judgeNews(title: string, fromKz: boolean, expert = false): NewsTopic | null {
   const words = newsWords(title);
   const poisoning = hasStem(words, POISONING);
   const foodWords = words.filter((word) => !NOT_FOOD_STEMS.some((stem) => word.startsWith(stem)));
@@ -100,16 +103,20 @@ export function judgeNews(title: string, fromKz: boolean): NewsTopic | null {
     hasWord(words, FOOD_WORDS) ||
     hasStem(words, FOODBORNE) ||
     (poisoning && (hasStem(words, MEAL_PLACE_STEMS) || hasWord(words, MEAL_PLACE_WORDS) || hasStem(words, ['массов'])));
-  if (!food) return null;
+  // Канал эксперта весь о безопасности еды: «отравление» или «опасно» там — про еду и без слова «продукт».
+  if (!food && !(expert && (poisoning || hasStem(words, SAFETY_STEMS)))) return null;
 
-  const kz = hasStem(words, KZ_STEMS) || hasWord(words, KZ_WORDS);
-  if (!kz && (hasStem(words, FOREIGN_STEMS) || hasWord(words, FOREIGN_WORDS))) return null;
-  if (!kz && !fromKz) return null;
+  if (!expert) {
+    const kz = hasStem(words, KZ_STEMS) || hasWord(words, KZ_WORDS);
+    if (!kz && (hasStem(words, FOREIGN_STEMS) || hasWord(words, FOREIGN_WORDS))) return null;
+    if (!kz && !fromKz) return null;
+  }
 
   if (hasStem(words, SAFETY_STEMS) || hasWord(words, SAFETY_WORDS)) return 'safety';
   if (hasStem(words, PRICE_STEMS) || hasWord(words, PRICE_WORDS)) return 'prices';
   if (hasStem(words, LAW_STEMS) || hasWord(words, LAW_WORDS)) return 'law';
-  return 'market';
+  // Разбор эксперта без цен и законов — всё равно о безопасности: «одна доска для курицы и салата».
+  return expert ? 'safety' : 'market';
 }
 
 /** Ключ для склейки одной новости из разных лент: первые слова заголовка. */

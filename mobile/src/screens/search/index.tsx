@@ -9,20 +9,21 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
-import { NewsCard } from '@/components/news';
+import { NewsChatRow, SourceAvatar } from '@/components/news';
 import { PressableScale } from '@/components/pressable-scale';
 import { ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { SectionTitle } from '@/components/ui';
 import { SERVER_ENABLED } from '@/constants';
-import { useNews } from '@/hooks/use-news';
+import { useNews, useNewsSeen } from '@/hooks/use-news';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { CATEGORIES, type CategoryKey, categoryByKey } from '@/lib/categories';
+import { formatDay, formatTime } from '@/lib/format';
+import { dayStart, type NewsItem } from '@/lib/news';
 import { normalizeBarcode, searchCategory, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
 import { ListsScreen, ProductRow } from '@/screens/lists';
@@ -251,18 +252,34 @@ function CategoryStrip({ onPick }: { onPick: (key: CategoryKey) => void }) {
 }
 
 /**
- * Свежие новости о продуктах в Казахстане — лентой карточек, как «Popular Meals» в образце; «Все» —
- * полный список с рубриками. Блок виден всегда: пока лента грузится — «Загружаем…», не загрузилась —
- * сообщение и повтор по нажатию (в разработке — с причиной), иначе новость о блоке не узнать.
+ * Новости о продуктах в Казахстане — списком чатов, как в Telegram: общая лента и канал эксперта
+ * Qaz Food Safety, у каждого последнее сообщение и число непрочитанных (свежее последнего открытия
+ * ленты). Блок виден всегда: пока лента грузится — «Загружаем…», не загрузилась — сообщение и повтор
+ * по нажатию (в разработке — с причиной), иначе новость о блоке не узнать.
  */
 function NewsStrip() {
   const t = useT();
   const palette = usePalette();
-  const { width } = useWindowDimensions();
+  const { profile } = useProfile();
   const { feed, loading, refresh } = useNews();
-  const items = feed?.items.slice(0, NEWS_ON_HOME) ?? [];
-  // Следующая карточка выглядывает из-за края — видно, что ленту можно листать.
-  const cardWidth = Math.min(300, Math.round(width * 0.76));
+  const clock = useNewsSeen();
+  const items = feed?.items ?? [];
+  const latest = items[0];
+  const latestPost = items.find((item) => item.post);
+  const unread = (list: NewsItem[]) => {
+    if (!clock) return 0;
+    // Ленту ещё не открывали — непрочитанными считаем новости последних суток, а не все 80.
+    const since = clock.seenAt ?? clock.now - DAY;
+    return list.filter((item) => item.publishedAt > since).length;
+  };
+
+  const when = (at: number) => {
+    const day = dayStart(at);
+    const today = dayStart(clock?.now ?? at);
+    if (day === today) return formatTime(new Date(at), profile.lang);
+    if (day === dayStart(today - DAY / 2)) return t('newsYesterday');
+    return formatDay(new Date(at), profile.lang);
+  };
 
   let placeholder: ReactNode = null;
   if (!items.length) {
@@ -288,18 +305,42 @@ function NewsStrip() {
       <View style={styles.categoriesTitle}>
         <SectionTitle action={{ label: t('newsAll'), onPress: () => router.push('/news') }}>{t('newsHomeTitle')}</SectionTitle>
       </View>
-      {placeholder ?? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.newsStrip}>
-          {items.map((item) => (
-            <NewsCard key={item.link} item={item} width={cardWidth} />
-          ))}
-        </ScrollView>
-      )}
+      {placeholder ??
+        (latest ? (
+          <View style={[styles.chats, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <NewsChatRow
+              avatar={<SourceAvatar source="news" icon="newspaper" tint="blue" size={CHAT_AVATAR} />}
+              title={t('newsChatTitle')}
+              time={when(latest.publishedAt)}
+              sender={latest.source}
+              text={latest.title}
+              unread={unread(items)}
+              onPress={() => router.push('/news')}
+              accessibilityLabel={`${t('newsChatTitle')}. ${t('newsUnread', { n: unread(items) })}. ${latest.source}: ${latest.title}`}
+            />
+            {latestPost ? (
+              <>
+                <View style={[styles.chatDivider, { backgroundColor: palette.border }]} />
+                <NewsChatRow
+                  avatar={<SourceAvatar source={latestPost.source} size={CHAT_AVATAR} />}
+                  title={latestPost.source}
+                  time={when(latestPost.publishedAt)}
+                  sender={latestPost.post?.author ?? latestPost.source}
+                  text={latestPost.title}
+                  unread={unread(items.filter((item) => item.post))}
+                  onPress={() => router.push({ pathname: '/news', params: { tab: 'expert' } })}
+                  accessibilityLabel={`${latestPost.source}, ${t('newsExpertAbout')}. ${latestPost.title}`}
+                />
+              </>
+            ) : null}
+          </View>
+        ) : null)}
     </View>
   );
 }
 
-const NEWS_ON_HOME = 6;
+const DAY = 24 * 60 * 60 * 1000;
+const CHAT_AVATAR = 52;
 const TILE = 64;
 
 const styles = StyleSheet.create({
@@ -342,8 +383,9 @@ const styles = StyleSheet.create({
   },
   homeBlocks: { gap: spacing.xl },
   categories: { gap: spacing.md },
-  // Снизу немного места: иначе ScrollView обрезает тень карточек.
-  newsStrip: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
+  chats: { marginHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  // Разделитель от текста, а не от края — как в списке чатов Telegram.
+  chatDivider: { height: StyleSheet.hairlineWidth, marginLeft: spacing.lg + CHAT_AVATAR + spacing.md },
   newsPlaceholder: {
     flexDirection: 'row',
     alignItems: 'center',
