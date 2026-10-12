@@ -3,11 +3,14 @@
 // (`npm run catalog`); схема таблиц описана там же.
 //
 // Ассет только читается: при первом запуске expo-sqlite копирует его в каталог приложения,
-// дальше запросы идут к копии. Повторная копия делается, только когда сменилась версия сборки.
+// дальше запросы идут к копии. Повторная копия делается, только когда в сборке каталог новее
+// установленного: скачанный из облака свежий каталог (catalog-update.ts) вшитый не затирает.
 
 import * as SQLite from 'expo-sqlite';
 
 import { normalizeBarcode } from './barcode';
+import { applyPendingCatalog, checkCatalogUpdate } from './catalog-update';
+import { isNewerCatalog } from './catalog-version';
 import type { OffProduct } from './off';
 import type { Nutriments } from './types';
 import {
@@ -70,18 +73,35 @@ export function getCatalogDb(): Promise<SQLite.SQLiteDatabase | null> {
   return dbPromise;
 }
 
+let installedVersion: string | null = null;
+
 async function openCatalog(): Promise<SQLite.SQLiteDatabase> {
+  await applyPendingCatalog(DB_NAME);
   await SQLite.importDatabaseFromAssetAsync(DB_NAME, { assetId: CATALOG_ASSET });
   let db = await SQLite.openDatabaseAsync(DB_NAME);
 
-  // Пересобрали каталог — копия на устройстве устарела, перезаписываем её.
+  // В сборке каталог новее установленного — копия на устройстве устарела, перезаписываем её.
   const installed = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'version'");
-  if (installed?.value !== CATALOG_VERSION.version) {
+  installedVersion = installed?.value ?? null;
+  if (isNewerCatalog(CATALOG_VERSION.version, installedVersion)) {
     await db.closeAsync();
     await SQLite.importDatabaseFromAssetAsync(DB_NAME, { assetId: CATALOG_ASSET, forceOverwrite: true });
     db = await SQLite.openDatabaseAsync(DB_NAME);
+    installedVersion = CATALOG_VERSION.version;
   }
   return db;
+}
+
+/** Версия каталога, с которой работает приложение (вшитая или скачанная); null — каталог не открыт. */
+export async function catalogVersion(): Promise<string | null> {
+  return (await getCatalogDb()) ? installedVersion : null;
+}
+
+/** Проверка свежего каталога в облаке — после того как установленный открыт. Ошибки молча. */
+export async function updateCatalogInBackground(): Promise<void> {
+  await checkCatalogUpdate(await catalogVersion()).catch((error) => {
+    if (__DEV__) console.warn('[catalog] обновление не проверено:', error);
+  });
 }
 
 /** Товар из вшитого каталога по штрихкоду. null — такого штрихкода в каталоге нет. */
@@ -189,6 +209,32 @@ export async function catalogAdditives(barcode: string) {
     'SELECT e_code, name_ru, risk FROM product_additives WHERE barcode = ? ORDER BY e_code',
     normalizeBarcode(barcode) ?? barcode,
   );
+}
+
+export type StorePage = {
+  /** Магазин как в базе: arbuz.kz, galmart.kz, b2bcompany.kz */
+  store: string;
+  url: string;
+  /** Когда страницу видели (ГГГГ-ММ-ДД) */
+  seenAt: string | null;
+};
+
+/**
+ * Где товар продавался: страницы на сайтах магазинов Казахстана. В каталогах старше 12.10.2026 таблицы
+ * нет — тогда просто пусто.
+ */
+export async function catalogStores(barcode: string): Promise<StorePage[]> {
+  const db = await getCatalogDb();
+  if (!db) return [];
+  try {
+    const rows = await db.getAllAsync<{ store: string; url: string; seen_at: string | null }>(
+      'SELECT store, url, seen_at FROM product_stores WHERE barcode = ? ORDER BY store',
+      normalizeBarcode(barcode) ?? barcode,
+    );
+    return rows.map((row) => ({ store: row.store, url: row.url, seenAt: row.seen_at }));
+  } catch {
+    return [];
+  }
 }
 
 export type { SearchFilters, SearchTerms };

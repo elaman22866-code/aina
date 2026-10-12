@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { HeroStat, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
@@ -24,7 +24,8 @@ import { radius, spacing, usePalette } from '@/theme';
 export function ProfileScreen() {
   const t = useT();
   const palette = usePalette();
-  const { profile, setLang, toggleAllergen, toggleDiet, toggleAvoid } = useProfile();
+  const { profile, setLang, toggleAllergen, toggleDiet, toggleAvoid, addMember } = useProfile();
+  const [memberDraft, setMemberDraft] = useState('');
   const { enabled: accountsEnabled, session, userId, signOut } = useAuth();
   const [dictionary, setDictionary] = useState<{ version: string; count: number } | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -230,6 +231,57 @@ export function ProfileScreen() {
           ))}
         </Card>
 
+        <Card>
+          <SectionTitle icon="people-outline" tint="teal">
+            {t('familyTitle')}
+          </SectionTitle>
+          <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('familyHint')}</Text>
+          {profile.members.map((member) => {
+            const marks = member.allergens.length + member.diets.length + member.avoid.length;
+            const active = profile.activeMember === member.id;
+            return (
+              <Pressable
+                key={member.id}
+                onPress={() => router.push({ pathname: '/member/[id]', params: { id: member.id } })}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.memberRow, { borderBottomColor: palette.border }, pressed && { opacity: 0.6 }]}
+              >
+                <Ionicons name={active ? 'checkmark-circle' : 'person-circle-outline'} size={26} color={active ? palette.accent : palette.muted} />
+                <View style={styles.memberText}>
+                  <Text style={[styles.switchLabel, { color: palette.text }]}>{member.name}</Text>
+                  <Text style={{ color: palette.muted }}>
+                    {active ? t('familyActive') : t('familyMarks', { count: marks })}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+              </Pressable>
+            );
+          })}
+          {profile.members.length < 8 ? (
+            <View style={styles.memberAdd}>
+              <TextInput
+                value={memberDraft}
+                onChangeText={setMemberDraft}
+                placeholder={t('familyNamePlaceholder')}
+                placeholderTextColor={palette.muted}
+                autoCapitalize="words"
+                maxLength={40}
+                accessibilityLabel={t('familyNamePlaceholder')}
+                style={[styles.input, styles.memberInput, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }]}
+              />
+              <Button
+                title={t('familyAdd')}
+                disabled={!memberDraft.trim()}
+                onPress={() => {
+                  const id = addMember(memberDraft);
+                  setMemberDraft('');
+                  if (id) router.push({ pathname: '/member/[id]', params: { id } });
+                }}
+              />
+            </View>
+          ) : null}
+        </Card>
+
         {SERVER_ENABLED ? null : (
           <Card>
             <SectionTitle icon="eye-outline" tint="blue">
@@ -327,4 +379,15 @@ const styles = StyleSheet.create({
   },
   switchLabel: { fontSize: 16, flexShrink: 1, paddingRight: spacing.md },
   input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
+  memberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  memberText: { flex: 1, gap: 2 },
+  memberAdd: { gap: spacing.sm },
+  memberInput: { minHeight: 44 },
 });

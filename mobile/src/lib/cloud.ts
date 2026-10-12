@@ -97,5 +97,6 @@ export async function wipeCloudData(userId: string): Promise<void> {
     supabase.from('scans').delete().eq('user_id', userId),
     supabase.from('favorites').delete().eq('user_id', userId),
     supabase.from('profiles').delete().eq('id', userId),
+    supabase.from('product_submissions').delete().eq('user_id', userId),
   ]);
 }

@@ -18,18 +18,18 @@ export type ChatItem =
  */
 export function useAssistantChat() {
   const t = useT();
-  const { profile } = useProfile();
+  const { profile, checks } = useProfile();
   const { userId } = useAuth();
   const [items, setItems] = useState<ChatItem[]>([]);
   const current = useRef<{ key: string; assistant: Assistant } | null>(null);
   const counter = useRef(0);
 
   const busy = items.some((item) => item.role === 'pending');
-  const key = [profile.lang, userId ?? '', profile.allergens.join(), profile.diets.join(), profile.avoid.join()].join('|');
+  const key = [profile.lang, userId ?? '', checks.allergens.join(), checks.diets.join(), checks.avoid.join()].join('|');
 
   async function assistantFor(): Promise<Assistant> {
     if (current.current?.key !== key) {
-      const tools = await deviceTools(profile.lang, profile);
+      const tools = await deviceTools(profile.lang, checks);
       // Нейросеть — только для вошедших: функция в Supabase пускает по токену пользователя.
       const transport = userId ? supabaseTransport() : null;
       current.current = { key, assistant: createAssistant({ lang: profile.lang, tools, transport }) };

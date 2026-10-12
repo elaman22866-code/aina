@@ -17,6 +17,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FitBanner } from '@/components/fit-banner';
+import { ForWhom } from '@/components/for-whom';
 import { HeroGradient } from '@/components/gradient';
 import { MacroTiles } from '@/components/macro-tiles';
 import { Pill } from '@/components/pill';
@@ -39,11 +40,13 @@ import { syncHistory } from '@/lib/sync';
 import type { Analysis, Ingredient, ProductCard } from '@/lib/types';
 import { motion, radius, shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
+import { Alternatives } from './alternatives';
 import { CompositionView } from './composition';
 import { DetailSheet } from './detail-sheet';
 import { ForMeTab } from './for-me';
 import { HealthTab } from './health';
 import { RegistryNotice } from './registry-notice';
+import { WhereToBuy } from './where-to-buy';
 
 type State =
   | { kind: 'loading' }
@@ -62,7 +65,7 @@ const TITLE_LINES = 4;
 export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id?: string; scannedAt?: number }) {
   const t = useT();
   const palette = usePalette();
-  const { profile } = useProfile();
+  const { profile, checks } = useProfile();
   const { userId } = useAuth();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('forMe');
@@ -163,8 +166,8 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
     hasFavorite(card.barcode).then(setSaved).catch(() => {});
   }, [card?.barcode]);
 
-  // Вердикт пересчитывается только когда меняется товар или профиль, а не на каждый рендер.
-  const fit = useMemo(() => (card ? fitFor(profile, card) : null), [card, profile]);
+  // Вердикт пересчитывается только когда меняется товар или чьи отметки проверяем, а не на каждый рендер.
+  const fit = useMemo(() => (card ? fitFor(checks, card) : null), [card, checks]);
 
   // У полки человек часто не смотрит на экран: «не подходит» должно чувствоваться рукой.
   // Только сразу после скана и только один раз — открытие из истории не вибрирует.
@@ -270,7 +273,11 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             </View>
           ) : null}
 
+          {card!.facts ? <WhereToBuy barcode={card!.barcode} /> : null}
+
           <MacroTiles nutriments={card!.facts?.nutriments} />
+
+          <ForWhom />
 
           {fit ? <FitBanner fit={fit} coverage={card!.classification.coverage} /> : null}
 
@@ -294,6 +301,8 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             {tab === 'health' ? <HealthTab card={card!} /> : null}
             {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} showScore={false} /> : null}
           </View>
+
+          <Alternatives card={card!} />
 
           {isLocalCard(card!) && card!.barcode ? (
             <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card!.barcode!)} />

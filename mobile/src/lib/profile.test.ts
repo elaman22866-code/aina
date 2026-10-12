@@ -1,4 +1,17 @@
-import { fromRemote, mergeProfiles, parseProfile, type Profile, type RemoteProfile, toRemote, touch } from './profile';
+import {
+  addMemberTo,
+  checksFor,
+  fromRemote,
+  mergeProfiles,
+  parseProfile,
+  type Profile,
+  type RemoteProfile,
+  removeMemberFrom,
+  setActiveMemberIn,
+  toggleMemberCodeIn,
+  toRemote,
+  touch,
+} from './profile';
 
 const at = (iso: string) => new Date(iso).toISOString();
 
@@ -10,6 +23,8 @@ const profile = (over: Partial<Profile> = {}): Profile => ({
   avoid: [],
   onboarded: false,
   updatedAt: at('2026-01-01T00:00:00Z'),
+  members: [],
+  activeMember: null,
   ...over,
 });
 
@@ -46,7 +61,7 @@ describe('mergeProfiles', () => {
   it('выигрывает профиль, изменённый позже', () => {
     const local = profile({ allergens: ['milk'], updatedAt: at('2026-02-01T00:00:00Z') });
     const remote = profile({ allergens: ['eggs'], updatedAt: at('2026-03-01T00:00:00Z') });
-    expect(mergeProfiles(local, remote)).toBe(remote);
+    expect(mergeProfiles(local, remote)).toEqual(remote);
   });
 
   it('снятая на телефоне аллергия не возвращается из облака', () => {
@@ -95,6 +110,8 @@ describe('обмен с облаком', () => {
       avoid: ['sugar'],
       onboarded: true,
       updatedAt: row.updated_at,
+      members: [],
+      activeMember: null,
     });
   });
 
@@ -110,6 +127,41 @@ describe('обмен с облаком', () => {
   it('профиль пережил дорогу в облако и обратно', () => {
     const local = profile({ displayName: 'Ел', allergens: ['milk'], diets: ['vegan'], onboarded: true });
     expect(fromRemote(toRemote(local, 'u1'), 'ru')).toEqual(local);
+  });
+});
+
+describe('семья', () => {
+  const withChild = () => toggleMemberCodeIn(addMemberTo(profile({ allergens: ['gluten'] }), ' Аружан ', 'm1'), 'm1', 'allergens', 'milk');
+
+  it('проверяем для себя, пока не выбран член семьи', () => {
+    expect(checksFor(withChild())).toMatchObject({ allergens: ['gluten'], name: null, memberId: null });
+  });
+  it('выбрали ребёнка — проверяются его отметки и подписывается его имя', () => {
+    const child = setActiveMemberIn(withChild(), 'm1');
+    expect(checksFor(child)).toEqual({ allergens: ['milk'], diets: [], avoid: [], name: 'Аружан', memberId: 'm1' });
+  });
+  it('удалили выбранного — снова проверяем для себя', () => {
+    const removed = removeMemberFrom(setActiveMemberIn(withChild(), 'm1'), 'm1');
+    expect(removed.members).toEqual([]);
+    expect(removed.activeMember).toBeNull();
+  });
+  it('пустое имя не добавляется, несуществующий выбор сбрасывается', () => {
+    expect(addMemberTo(profile(), '   ', 'x').members).toEqual([]);
+    expect(setActiveMemberIn(profile(), 'нет-такого').activeMember).toBeNull();
+  });
+  it('семья переживает сохранение, а мусор в ней отбрасывается', () => {
+    const saved = JSON.stringify({ ...setActiveMemberIn(withChild(), 'm1'), members: [...withChild().members, { id: 1 }, { id: 'x', name: '' }] });
+    const parsed = parseProfile(saved, 'ru');
+    expect(parsed.members.map((m) => m.name)).toEqual(['Аружан']);
+    expect(parsed.activeMember).toBe('m1');
+  });
+  it('облачный профиль новее, но семья с телефона не теряется', () => {
+    const local = setActiveMemberIn(withChild(), 'm1');
+    const remote = profile({ allergens: ['eggs'], updatedAt: at('2099-01-01T00:00:00Z') });
+    const merged = mergeProfiles(local, remote);
+    expect(merged.allergens).toEqual(['eggs']);
+    expect(merged.members).toEqual(local.members);
+    expect(merged.activeMember).toBe('m1');
   });
 });
 

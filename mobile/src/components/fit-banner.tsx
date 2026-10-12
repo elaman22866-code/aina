@@ -31,6 +31,14 @@ const VERDICT_KEY = {
   unknown: 'fitUnknown',
 } as const satisfies Record<Fit['verdict'], keyof Messages>;
 
+/** Проверяем для члена семьи — вердикт называет его, а не «вам». */
+const VERDICT_FOR_KEY = {
+  ok: 'fitOkFor',
+  caution: 'fitCaution',
+  avoid: 'fitAvoidFor',
+  unknown: 'fitUnknown',
+} as const satisfies Record<Fit['verdict'], keyof Messages>;
+
 /**
  * Главная плашка карточки.
  *
@@ -50,10 +58,15 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
   const t = useT();
   const palette = usePalette();
   const soft = useRiskSoft();
+  const { checks } = useProfile();
   // Цвет плашки — вердикт (с профилем) или светофор состава (без профиля).
   const tone: Risk = fit.personalized ? VERDICT_RISK[fit.verdict] : fit.composition;
   const look = soft[tone];
-  const title = fit.personalized ? t(VERDICT_KEY[fit.verdict]) : t(riskLabelKey(fit.composition));
+  const title = !fit.personalized
+    ? t(riskLabelKey(fit.composition))
+    : checks.name
+      ? t(VERDICT_FOR_KEY[fit.verdict], { name: checks.name })
+      : t(VERDICT_KEY[fit.verdict]);
   const scoreRisk = fit.composition;
 
   return (

@@ -8,8 +8,10 @@ import { SERVER_ENABLED } from '@/constants';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ProfileProvider, useProfile } from '@/hooks/use-profile';
 import { deviceLang, useT } from '@/i18n';
+import { updateCatalogInBackground } from '@/lib/catalog';
 import { getDb } from '@/lib/db';
 import { getLexicon } from '@/lib/dictionary';
+import { flushSubmissions } from '@/lib/submissions';
 import { refreshDictionary, syncHistory } from '@/lib/sync';
 import { usePalette } from '@/theme';
 
@@ -17,6 +19,8 @@ function BackgroundSync() {
   useEffect(() => {
     // Словарь и каталог строятся заранее, чтобы первый скан не ждал индекса синонимов.
     getLexicon().catch(() => {});
+    // Свежий каталог из облака — раз в сутки, в фоне; заработает со следующего запуска.
+    updateCatalogInBackground();
     if (!SERVER_ENABLED) return;
     // С сервером: обновление словаря и выгрузка истории при запуске и возвращении в приложение.
     const run = () => {
@@ -28,6 +32,18 @@ function BackgroundSync() {
     const sub = AppState.addEventListener('change', (state) => state === 'active' && run());
     return () => sub.remove();
   }, []);
+  return null;
+}
+
+/** Заявки «товар от пользователя», не ушедшие без сети, — при входе и возвращении в приложение. */
+function SubmissionsSync() {
+  const { userId } = useAuth();
+  useEffect(() => {
+    if (!userId) return;
+    flushSubmissions(userId);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && flushSubmissions(userId));
+    return () => sub.remove();
+  }, [userId]);
   return null;
 }
 
@@ -100,6 +116,7 @@ function RootStack() {
       <Stack.Screen name="product/[id]" options={productScreen} />
       <Stack.Screen name="compose" options={{ title: t('composeTitle') }} />
       <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
+      <Stack.Screen name="member/[id]" options={{ title: t('familyTitle') }} />
     </Stack>
   );
 }
@@ -110,6 +127,7 @@ export default function RootLayout() {
       <ProfileProvider initialLang={deviceLang()}>
         <AuthProvider>
           <BackgroundSync />
+          <SubmissionsSync />
           <RootStack />
           <StatusBar style="auto" />
         </AuthProvider>

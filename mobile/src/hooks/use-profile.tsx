@@ -4,13 +4,20 @@ import type { AllergenCode, AvoidCode, DietCode, Lang } from '@/constants';
 
 import { pullProfile, pushProfile } from '@/lib/cloud';
 import {
+  addMemberTo,
+  type Checks,
+  checksFor,
   mergeProfiles,
   parseProfile,
   type Profile,
+  removeMemberFrom,
+  renameMemberIn,
+  setActiveMemberIn,
   touch,
   toggleAllergenIn,
   toggleAvoidIn,
   toggleDietIn,
+  toggleMemberCodeIn,
 } from '@/lib/profile';
 import * as SecureStore from '@/lib/secure-storage';
 
@@ -27,6 +34,17 @@ type ProfileContextValue = {
   toggleAvoid: (code: AvoidCode) => void;
   /** Слияние с профилем из облака после входа: выигрывает тот, что изменён позже. */
   syncWithAccount: (userId: string) => Promise<void>;
+  /** Что проверяет карточка товара: свои отметки или выбранного члена семьи */
+  checks: Checks;
+  /** Добавляет члена семьи и возвращает его id (null — не добавлен: пустое имя или семья полна) */
+  addMember: (name: string) => string | null;
+  removeMember: (id: string) => void;
+  renameMember: (id: string, name: string) => void;
+  toggleMemberAllergen: (id: string, code: AllergenCode) => void;
+  toggleMemberDiet: (id: string, code: DietCode) => void;
+  toggleMemberAvoid: (id: string, code: AvoidCode) => void;
+  /** Для кого проверять товары: id члена семьи или null — для себя */
+  setActiveMember: (id: string | null) => void;
 };
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -62,18 +80,38 @@ export function ProfileProvider({ initialLang, children }: { initialLang: Lang; 
       setProfile((current) => {
         const merged = mergeProfiles(current, remote);
         SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(merged)).catch(() => {});
-        // Если победил телефон, облако нужно догнать.
-        if (merged !== remote) pushProfile(merged, id).catch(() => {});
+        // Если победил телефон, облако нужно догнать. Семья в облако не уходит — сравниваем по времени.
+        if (!remote || merged.updatedAt !== remote.updatedAt) pushProfile(merged, id).catch(() => {});
         return merged;
       });
     },
     [initialLang],
   );
 
+  const checks = useMemo(() => checksFor(profile), [profile]);
+
+  const addMember = useCallback(
+    (name: string) => {
+      if (!name.trim() || profile.members.length >= 8) return null;
+      const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      update((p) => addMemberTo(p, name, id));
+      return id;
+    },
+    [profile.members.length, update],
+  );
+
   const value = useMemo<ProfileContextValue>(
     () => ({
       profile,
       ready,
+      checks,
+      addMember,
+      removeMember: (id) => update((p) => removeMemberFrom(p, id)),
+      renameMember: (id, name) => update((p) => renameMemberIn(p, id, name)),
+      toggleMemberAllergen: (id, code) => update((p) => toggleMemberCodeIn(p, id, 'allergens', code)),
+      toggleMemberDiet: (id, code) => update((p) => toggleMemberCodeIn(p, id, 'diets', code)),
+      toggleMemberAvoid: (id, code) => update((p) => toggleMemberCodeIn(p, id, 'avoid', code)),
+      setActiveMember: (id) => update((p) => setActiveMemberIn(p, id)),
       setLang: (lang) => update((p) => touch(p, { lang })),
       setDisplayName: (displayName) => update((p) => touch(p, { displayName: displayName.trim() || null })),
       setOnboarded: (onboarded) => update((p) => touch(p, { onboarded })),
@@ -82,7 +120,7 @@ export function ProfileProvider({ initialLang, children }: { initialLang: Lang; 
       toggleAvoid: (code) => update((p) => toggleAvoidIn(p, code)),
       syncWithAccount,
     }),
-    [profile, ready, update, syncWithAccount],
+    [profile, ready, update, syncWithAccount, checks, addMember],
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
@@ -94,4 +132,4 @@ export function useProfile(): ProfileContextValue {
   return value;
 }
 
-export type { Profile };
+export type { Checks, Profile };

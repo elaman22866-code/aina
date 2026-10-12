@@ -17,6 +17,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { SectionTitle } from '@/components/ui';
+import { WatchAlerts } from '@/components/watch-alerts';
 import { SERVER_ENABLED } from '@/constants';
 import { useNews, useNewsSeen } from '@/hooks/use-news';
 import { useProfile } from '@/hooks/use-profile';
@@ -181,6 +182,7 @@ export function SearchScreen() {
         <ListsScreen
           header={
             <View style={styles.homeBlocks}>
+              <WatchAlerts />
               <CategoryStrip onPick={pick} />
               <NewsStrip />
             </View>

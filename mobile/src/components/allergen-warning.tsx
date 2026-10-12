@@ -9,8 +9,8 @@ import { radius, spacing } from '@/theme';
 /** Персональные предупреждения — отдельно от светофора: аллергия важнее общей оценки. */
 export function AllergenWarning({ allergens }: { allergens: Allergens }) {
   const t = useT();
-  const { profile } = useProfile();
-  const { contains, mayContain } = personalWarnings(allergens, profile.allergens);
+  const { checks } = useProfile();
+  const { contains, mayContain } = personalWarnings(allergens, checks.allergens);
   if (!contains.length && !mayContain.length) return null;
 
   const names = (codes: string[]) => codes.map((c) => t(`allergen_${c}` as 'allergen_milk')).join(', ');

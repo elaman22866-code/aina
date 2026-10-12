@@ -4,11 +4,13 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { SERVER_ENABLED } from '@/constants';
+import { useAuth } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { createSubmission, NetworkError, uploadSubmissionImage } from '@/lib/api';
 import { saveScan } from '@/lib/db';
 import { analyzeLocally, saveLocalProduct } from '@/lib/products';
+import { flushSubmissions, queueSubmission } from '@/lib/submissions';
 import { syncHistory } from '@/lib/sync';
 import type { OcrEngine } from '@/lib/ocr';
 import type { Analysis } from '@/lib/types';
@@ -37,6 +39,7 @@ export function ComposeScreen(params: ComposeParams) {
   const t = useT();
   const palette = usePalette();
   const { profile } = useProfile();
+  const { enabled: accountsEnabled, userId } = useAuth();
   const [text, setText] = useState(params.text);
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState(params.barcode ?? '');
@@ -74,6 +77,11 @@ export function ComposeScreen(params: ComposeParams) {
       risk: card.classification.overall,
       recognition_ms: params.elapsedMs,
     });
+    // Вошли в аккаунт — делимся составом: после проверки товар появится в каталоге у всех.
+    if (userId) {
+      await queueSubmission({ barcode: card.barcode, name: card.name, text, lang: profile.lang }).catch(() => {});
+      flushSubmissions(userId);
+    }
     router.replace({ pathname: '/product/[id]', params: { id: card.id } });
   }
 
@@ -166,6 +174,9 @@ export function ComposeScreen(params: ComposeParams) {
               accessibilityLabel={t('barcode')}
             />
             {error ? <Text style={{ color: palette.danger }}>{error}</Text> : null}
+            {!SERVER_ENABLED && accountsEnabled ? (
+              <Text style={{ color: palette.muted, lineHeight: 20 }}>{userId ? t('composeShareOn') : t('composeShareGuest')}</Text>
+            ) : null}
             <Button title={submitTitle} onPress={submit} loading={submitting} disabled={!text.trim()} />
           </Card>
         )}
