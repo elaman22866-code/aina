@@ -35,6 +35,7 @@ import { OffendersPanel } from './offenders';
 import { Toast, useToast } from './parts';
 import { FilterPicker, type PickerOption } from './picker';
 import { RecordsPanel } from './records';
+import { StatusPanel } from './status';
 import { useDash } from './use-dash';
 import { MapPanel } from './world-map';
 
@@ -273,6 +274,7 @@ export function RegistryScreen({ producer }: { producer?: number | null }) {
           onClearAll={clearAll}
         />
         <KpiGrid kpi={kpi} deltas={deltas} onDetails={showToast} />
+        <StatusPanel />
         <MapPanel rows={selection.map} selected={filters.country} onToggle={toggleCountry} onMessage={showToast} />
         <OffendersPanel
           list={offenderList}

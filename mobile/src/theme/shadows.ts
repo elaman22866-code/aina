@@ -10,7 +10,7 @@ export const shadows = {
   none: {} as ViewStyle,
   card: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#1D3A1F',
+      shadowColor: '#0B3D2C',
       shadowOpacity: 0.07,
       shadowRadius: 16,
       shadowOffset: { width: 0, height: 6 },
@@ -21,7 +21,7 @@ export const shadows = {
   /** Плавающее: центральная кнопка сканера, кнопки поверх фото товара. */
   float: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#1D3A1F',
+      shadowColor: '#0B3D2C',
       shadowOpacity: 0.22,
       shadowRadius: 14,
       shadowOffset: { width: 0, height: 6 },

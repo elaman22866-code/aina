@@ -40,7 +40,9 @@ import { syncHistory } from '@/lib/sync';
 import type { Analysis, Ingredient, ProductCard } from '@/lib/types';
 import { motion, radius, shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
+import { AboutProduct } from './about';
 import { Alternatives } from './alternatives';
+import { CareLink } from './care-link';
 import { CompositionView } from './composition';
 import { DetailSheet } from './detail-sheet';
 import { ForMeTab } from './for-me';
@@ -266,10 +268,10 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             </ThemedText>
           </View>
 
-          {card!.facts?.isHalal || card!.facts?.onKzShelf ? (
+          {/* Халал больше не плашкой «Халал»: статус с источником — в блоке «О продукте» (lib/halal.ts). */}
+          {card!.facts?.onKzShelf ? (
             <View style={styles.pills}>
-              {card!.facts.isHalal ? <Pill label={t('pillHalal')} icon="checkmark-circle" tint="teal" /> : null}
-              {card!.facts.onKzShelf ? <Pill label={t('pillKzShelf')} icon="storefront-outline" tint="blue" /> : null}
+              <Pill label={t('pillKzShelf')} icon="storefront-outline" tint="blue" />
             </View>
           ) : null}
 
@@ -302,7 +304,11 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             {tab === 'composition' ? <CompositionView analysis={card!} onSelect={setDetail} showScore={false} /> : null}
           </View>
 
+          <AboutProduct card={card!} sourceLabel={sourceLabel} />
+
           <Alternatives card={card!} />
+
+          <CareLink card={card!} />
 
           {isLocalCard(card!) && card!.barcode ? (
             <Button title={t('scanIngredients')} variant="secondary" onPress={() => photographIngredients(card!.barcode!)} />

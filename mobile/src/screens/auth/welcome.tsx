@@ -4,25 +4,24 @@ import Animated, { FadeInDown, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeroGradient } from '@/components/gradient';
+import { Logo } from '@/components/logo';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui';
 import { useAuth } from '@/hooks/use-auth';
 import { useT } from '@/i18n';
-import { motion, RISK_COLORS, shadows, spacing, usePalette } from '@/theme';
+import { motion, shadows, spacing, usePalette } from '@/theme';
 
 /**
- * Огоньки светофора у названия «зажигаются» по очереди: появляются из 70 %, чуть перескакивают
- * и садятся. Это первый экран приложения, его видят один раз — здесь уместен авторский момент.
+ * Логотип AINA появляется из 70 %, чуть перескакивает и садится. Это первый экран приложения,
+ * его видят один раз — здесь уместен авторский момент.
  */
-const LIGHT_ENTER = [0, 1, 2].map((index) =>
-  new Keyframe({
-    0: { opacity: 0, transform: [{ scale: 0.7 }] },
-    60: { opacity: 1, transform: [{ scale: 1.12 }], easing: motion.easing },
-    100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.easing },
-  })
-    .duration(420)
-    .delay(150 + index * 110),
-);
+const LOGO_ENTER = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.7 }] },
+  60: { opacity: 1, transform: [{ scale: 1.12 }], easing: motion.easing },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.easing },
+})
+  .duration(420)
+  .delay(150);
 
 /** Фрукты и овощи вокруг «блюда» — как фрукты по краям экранов в образце. Позиции — доли от сцены. */
 const GARNISH = [
@@ -81,16 +80,9 @@ export function WelcomeScreen() {
       </View>
 
       <View style={styles.texts}>
-        <View style={styles.brand}>
-          <View style={styles.lights}>
-            {(['green', 'yellow', 'red'] as const).map((risk, index) => (
-              <Animated.View key={risk} entering={LIGHT_ENTER[index]} style={[styles.light, { backgroundColor: RISK_COLORS[risk].fill }]} />
-            ))}
-          </View>
-          <ThemedText variant="title3" tone="accent" style={styles.brandName}>
-            {t('appName')}
-          </ThemedText>
-        </View>
+        <Animated.View entering={LOGO_ENTER}>
+          <Logo size={44} tagline={t('homeTagline')} />
+        </Animated.View>
         <Animated.View entering={TITLE_ENTER}>
           <ThemedText style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             {t('welcomeHeadline')}
@@ -132,10 +124,6 @@ const styles = StyleSheet.create({
   plateEmoji: { fontSize: 96, lineHeight: 112 },
   garnish: { position: 'absolute' },
   texts: { gap: spacing.md },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  lights: { flexDirection: 'row', gap: 4 },
-  light: { width: 12, height: 12, borderRadius: 6 },
-  brandName: { fontWeight: '800' },
   // Заголовок обложки — единственное место крупнее шкалы: это первый экран, а не экран с данными.
   title: { fontSize: 36, lineHeight: 42, fontWeight: '800' },
   actions: { gap: spacing.md },

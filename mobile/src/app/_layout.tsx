@@ -117,6 +117,13 @@ function RootStack() {
       <Stack.Screen name="compose" options={{ title: t('composeTitle') }} />
       <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
       <Stack.Screen name="member/[id]" options={{ title: t('familyTitle') }} />
+      <Stack.Screen name="halal" options={{ title: t('halalTitle') }} />
+      <Stack.Screen name="alerts" options={{ title: t('alertsTitle') }} />
+      <Stack.Screen name="care/index" options={{ title: t('careTitle') }} />
+      <Stack.Screen name="care/check" options={{ title: t('careCheckTitle') }} />
+      <Stack.Screen name="care/incident/[id]" options={{ title: t('careIncidentTitle') }} />
+      <Stack.Screen name="care/plan/[id]" options={{ title: t('carePlanTitle') }} />
+      <Stack.Screen name="care/document/[id]" options={{ title: t('careDocKsek') }} />
     </Stack>
   );
 }

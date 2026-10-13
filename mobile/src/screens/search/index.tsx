@@ -14,9 +14,10 @@ import {
 
 import { NewsChatRow, SourceAvatar } from '@/components/news';
 import { PressableScale } from '@/components/pressable-scale';
-import { ScreenHero } from '@/components/screen-hero';
+import { Logo } from '@/components/logo';
+import { HeroIconButton, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
-import { SectionTitle } from '@/components/ui';
+import { type IconName, SectionTitle } from '@/components/ui';
 import { WatchAlerts } from '@/components/watch-alerts';
 import { SERVER_ENABLED } from '@/constants';
 import { useNews, useNewsSeen } from '@/hooks/use-news';
@@ -28,7 +29,7 @@ import { dayStart, type NewsItem } from '@/lib/news';
 import { normalizeBarcode, searchCategory, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
 import { ListsScreen, ProductRow } from '@/screens/lists';
-import { radius, shadows, spacing, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
+import { radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 const MIN_QUERY = 2;
 
@@ -99,10 +100,17 @@ export function SearchScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <ScreenHero
-        title={firstName ? t('homeGreetingName', { name: firstName }) : t('homeGreeting')}
-        subtitle={t('homeSubtitle')}
-        right={<ProfileButton label={t('tabProfile')} initial={firstName?.[0]} />}
+        heading={<Logo size={38} tagline={t('homeTagline')} />}
+        right={
+          <View style={styles.heroButtons}>
+            <HeroIconButton icon="notifications-outline" label={t('homeAlerts')} onPress={() => router.push('/alerts')} />
+            <ProfileButton label={t('tabProfile')} initial={firstName?.[0]} />
+          </View>
+        }
       >
+        <ThemedText variant="headline">
+          {firstName ? t('homeGreetingName', { name: firstName }) : t('homeGreeting')} {t('homeSubtitle')}
+        </ThemedText>
         <View style={[styles.field, shadows.card, { backgroundColor: palette.surface, borderColor: palette.glassBorder }]}>
           <Ionicons name="search" size={20} color={palette.muted} />
           <TextInput
@@ -182,6 +190,8 @@ export function SearchScreen() {
         <ListsScreen
           header={
             <View style={styles.homeBlocks}>
+              <ScanCard />
+              <QuickTiles />
               <WatchAlerts />
               <CategoryStrip onPick={pick} />
               <NewsStrip />
@@ -189,6 +199,84 @@ export function SearchScreen() {
           }
         />
       )}
+    </View>
+  );
+}
+
+/**
+ * Главное действие «Главной» — большая изумрудная карточка «Сканировать штрихкод», как в макете:
+ * сканер остаётся сердцем приложения, а не одной из плиток. Ведёт на центральную вкладку сканера.
+ */
+function ScanCard() {
+  const t = useT();
+  const palette = usePalette();
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={`${t('homeScanTitle')}. ${t('homeScanHint')}`}
+      onPress={() => router.navigate('/')}
+      style={[styles.scanCard, shadows.card, { backgroundColor: palette.accent }]}
+    >
+      <View style={styles.scanIcon}>
+        <Ionicons name="scan" size={28} color={palette.onAccent} />
+      </View>
+      <View style={styles.grow}>
+        <ThemedText variant="headline" color={palette.onAccent}>
+          {t('homeScanTitle')}
+        </ThemedText>
+        <ThemedText variant="footnote" color={palette.onAccent} style={styles.scanHint}>
+          {t('homeScanHint')}
+        </ThemedText>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={palette.onAccent} />
+    </PressableScale>
+  );
+}
+
+type Tile = { key: string; icon: IconName; tint: Tint; label: string; onPress: () => void };
+
+/**
+ * Быстрые разделы плитками по два в ряд, как в макете: помощь при отравлении и мои обращения
+ * (AINA Care), HALAL, реестр нарушений, ИИ-помощник и новости. Значки — не-светофорные оттенки:
+ * раздел не должен читаться как «хорошо» или «опасно».
+ */
+function QuickTiles() {
+  const t = useT();
+  const palette = usePalette();
+  const tints = useTints();
+  const tiles: Tile[] = [
+    { key: 'care', icon: 'medkit-outline', tint: 'pink', label: t('tileCare'), onPress: () => router.push('/care') },
+    {
+      key: 'incidents',
+      icon: 'folder-open-outline',
+      tint: 'blue',
+      label: t('tileIncidents'),
+      onPress: () => router.push({ pathname: '/care', params: { section: 'incidents' } }),
+    },
+    { key: 'halal', icon: 'ribbon-outline', tint: 'teal', label: t('tileHalal'), onPress: () => router.push('/halal') },
+    { key: 'registry', icon: 'shield-checkmark-outline', tint: 'violet', label: t('tileRegistry'), onPress: () => router.navigate('/registry') },
+    { key: 'assistant', icon: 'sparkles-outline', tint: 'violet', label: t('tileAssistant'), onPress: () => router.navigate('/assistant') },
+    { key: 'news', icon: 'newspaper-outline', tint: 'blue', label: t('tileNews'), onPress: () => router.push('/news') },
+  ];
+  return (
+    <View style={styles.tiles}>
+      {tiles.map((tile) => (
+        <PressableScale
+          key={tile.key}
+          accessibilityRole="button"
+          accessibilityLabel={tile.label}
+          onPress={tile.onPress}
+          scaleTo={0.96}
+          style={[styles.quick, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <View style={[styles.quickIcon, { backgroundColor: tints[tile.tint].soft }]}>
+            <Ionicons name={tile.icon} size={22} color={tints[tile.tint].ink} />
+          </View>
+          <ThemedText variant="subhead" style={styles.quickLabel} numberOfLines={2}>
+            {tile.label}
+          </ThemedText>
+        </PressableScale>
+      ))}
     </View>
   );
 }
@@ -384,6 +472,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   homeBlocks: { gap: spacing.xl },
+  heroButtons: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  scanCard: {
+    marginHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+  },
+  scanIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  scanHint: { opacity: 0.9 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  quick: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    minHeight: 64,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  quickIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { flex: 1, fontWeight: '600' },
   categories: { gap: spacing.md },
   chats: { marginHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   // Разделитель от текста, а не от края — как в списке чатов Telegram.

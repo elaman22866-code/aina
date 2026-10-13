@@ -53,6 +53,7 @@ const COLUMNS = `p.barcode, p.name_ru, p.name_kk, p.name_en, p.brand, p.manufact
   p.on_kz_shelf, p.source`;
 
 export const PRODUCT_BY_BARCODE_SQL = `SELECT ${COLUMNS} FROM products p WHERE p.barcode = ?`;
+export const PRODUCT_BY_HALAL_CERT_SQL = `SELECT ${COLUMNS} FROM products p WHERE p.halal_cert = ? ORDER BY p.kz_rank DESC`;
 
 /**
  * Превращает пользовательский запрос в выражение FTS5: каждое слово ищется как начало слова.

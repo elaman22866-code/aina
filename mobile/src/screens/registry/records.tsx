@@ -140,9 +140,13 @@ export const RecordsPanel = memo(function RecordsPanel({
       title: t('registryColProtocol'),
       width: 160,
       render: (r) => (
-        <ThemedText variant="caption" color={colors.muted} style={dashStyles.mono}>
-          {r.protocol ? t('registryProtocolNumber', { number: r.protocol }) : '—'}
-        </ThemedText>
+        <View style={styles.place}>
+          {/* Каждая запись — протокол испытаний из публикации КСЭК: нарушение подтверждено. */}
+          <Badge label={t('registryStatusConfirmedShort')} background={colors.goodSoft} color={colors.good} bold />
+          <ThemedText variant="caption" color={colors.muted} style={dashStyles.mono}>
+            {r.protocol ? t('registryProtocolNumber', { number: r.protocol }) : '—'}
+          </ThemedText>
+        </View>
       ),
     },
   ];

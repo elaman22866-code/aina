@@ -6,7 +6,7 @@ export const SERVER_ENABLED = API_URL !== null;
 
 export const OFF_BASE_URL = 'https://world.openfoodfacts.org';
 // OFF просит указывать приложение в User-Agent, чтобы отличать клиентов от ботов.
-export const OFF_USER_AGENT = 'Sostav/0.1 (mobile app; Kazakhstan)';
+export const OFF_USER_AGENT = 'AINA/0.1 (mobile app; Kazakhstan)';
 
 export const LANGS = ['ru', 'kk', 'en'] as const;
 export type Lang = (typeof LANGS)[number];

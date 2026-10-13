@@ -1,8 +1,9 @@
-"""Иконка «Состава» во всех размерах: зелёный градиент и белая карточка со светофором.
+"""Иконка AINA во всех размерах — знак-лист с логотипа (components/logo.tsx) на светлом мятном фоне.
 
-Чистый Python (zlib + struct), края сглажены по расстоянию до фигур (SDF) — без Pillow и других библиотек.
-Рисунок задан на холсте 1024 × 1024 и масштабируется под любой размер: значок вкладки браузера
-в 32 пикселя и иконка приложения — одна и та же картинка.
+Тот же рисунок, что в приложении: тёмно-изумрудный лист, светлый лист внутри и белая прожилка, сетка
+100 × 100. Кривые Безье переводятся в многоугольники, заливка — построчно с 4 × 4 подвыборками на пиксель
+(сглаженные края), большие и малые размеры — уменьшением картинки 1024 × 1024. Чистый Python (zlib + struct),
+без Pillow и других библиотек.
 
 Из mobile/:  uv run --no-project python scripts/make-icon.py
 """
@@ -14,6 +15,7 @@ from pathlib import Path
 
 MOBILE = Path(__file__).resolve().parent.parent
 BASE = 1024
+SUB = 4  # подвыборок на пиксель по каждой оси
 
 
 def hex_rgb(value):
@@ -21,29 +23,26 @@ def hex_rgb(value):
     return tuple(int(value[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-# Зелёный «свежего» мира — как шапка реестра (heroFrom / heroTo / heroGlow в src/theme/registry-colors.ts),
-# только чуть глубже: на экране «Домой» иконка стоит среди чужих и должна читаться с первого взгляда.
-HERO_FROM = hex_rgb('#1D5216')
-HERO_TO = hex_rgb('#469A2A')
-GLOW = hex_rgb('#A9D96E')
+# Фон — мята макета (#DDF3E8) к почти белому, с тёплым бежевым свечением в нижнем углу.
+BG_TOP = hex_rgb('#DDF3E8')
+BG_BOTTOM = hex_rgb('#F8FAF9')
+BG_GLOW = hex_rgb('#F8EFE6')
+OUTER_FROM, OUTER_TO = hex_rgb('#08523B'), hex_rgb('#0E7A58')
+INNER_FROM, INNER_TO = hex_rgb('#2FA77B'), hex_rgb('#7FD8B4')
 WHITE = (1.0, 1.0, 1.0)
-SHADOW = hex_rgb('#0A2A0C')
-BAR = hex_rgb('#D5E5CB')
-# Светофор приложения — RISK_COLORS в src/theme/colors.ts.
-DOTS = [hex_rgb('#1E8E3E'), hex_rgb('#F2A900'), hex_rgb('#D93025')]
+SHADOW = hex_rgb('#0B3D2C')
 
-CARD = (512, 512, 288, 328, 72)  # центр x, y, полуширина, полувысота, радиус скругления
-SHADOW_OFFSET, SHADOW_BLUR = 18, 34
-ROWS = [(322, 280), (472, 220), (622, 160)]  # y строки и длина полосы
-DOT_X, DOT_R = 352, 46
-BAR_X, BAR_H = 442, 46
-# Передний план адаптивной иконки Android — та же карточка, уменьшенная до безопасной зоны (66 из 108 dp):
-# её не срезает ни круглая маска, ни «капля», ни квадрат со скруглением.
-FOREGROUND_SCALE = 0.62
+# Знак занимает 64 % стороны иконки — внутри безопасного круга maskable-иконки и скругления iOS.
+MARK_SCALE = 0.74
+# Передний план адаптивной иконки Android — тот же знак, уменьшенный до безопасной зоны (66 из 108 dp).
+FOREGROUND_SCALE = 0.52
 
-# Файл от mobile/, сторона в пикселях, слой: full — фон с карточкой, background — только фон,
-# foreground — только карточка на прозрачном (PNG с альфа-каналом).
-# Угол карточки отстоит от центра на 40 % стороны — внутри безопасного круга maskable-иконки (icon-192/512).
+# Кривые знака на сетке 100 × 100 — как в logo.tsx.
+OUTER = [((16, 84), (6, 46), (38, 10), (88, 12)), ((88, 12), (90, 60), (58, 94), (16, 84))]
+INNER = [((24, 76), (16, 50), (38, 22), (74, 18)), ((74, 18), (48, 30), (32, 50), (24, 76))]
+VEIN = ((14, 86), (40, 66), (58, 44), (80, 18))
+VEIN_WIDTH = 4.5
+
 OUTPUTS = [
     ('assets/images/icon.png', 1024, 'full'),
     ('assets/images/android-icon-background.png', 1024, 'background'),
@@ -64,89 +63,159 @@ def clamp(x, lo=0.0, hi=1.0):
     return lo if x < lo else hi if x > hi else x
 
 
-def over(color, alpha, top, top_alpha):
-    """Слой top с непрозрачностью top_alpha поверх (color, alpha); альфа не умножена на цвет."""
-    out = top_alpha + alpha * (1 - top_alpha)
-    if out <= 0:
-        return color, 0.0
-    return tuple((t * top_alpha + c * alpha * (1 - top_alpha)) / out for t, c in zip(top, color)), out
+def bezier(p0, p1, p2, p3, steps=64):
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        u = 1 - t
+        pts.append((
+            u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+            u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1],
+        ))
+    return pts
 
 
-def background(x, y):
-    # Диагональ сверху слева вниз направо, как у шапок, и лаймовое свечение в правом верхнем углу.
-    color = mix(HERO_FROM, HERO_TO, clamp((x + y) / (2 * BASE)))
-    glow = clamp(1 - math.hypot(x - BASE, y) / (BASE * 1.2) / 0.55) * 0.75
-    return mix(color, GLOW, glow * glow)
+def closed_shape(curves):
+    pts = []
+    for curve in curves:
+        pts.extend(bezier(*curve)[:-1])
+    return pts
 
 
-def rounded_rect_sdf(px, py, cx, cy, hw, hh, r):
-    qx = abs(px - cx) - (hw - r)
-    qy = abs(py - cy) - (hh - r)
-    return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
+def stroke_shape(curve, width):
+    """Прожилка: толстая у черешка и сходящая на нет к кончику листа — многоугольник по нормалям."""
+    line = bezier(*curve)
+    left, right = [], []
+    last = len(line) - 1
+    for i, (x, y) in enumerate(line):
+        a = line[max(i - 1, 0)]
+        b = line[min(i + 1, last)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy) or 1
+        half = width / 2 * (1 - 0.85 * i / last)
+        nx, ny = -dy / length * half, dx / length * half
+        left.append((x + nx, y + ny))
+        right.append((x - nx, y - ny))
+    return left + right[::-1]
+
+def coverage(polygon, scale, offset):
+    """Доля закрытия каждого пикселя многоугольником (правило чётности), холст BASE × BASE."""
+    pts = [(offset + x * scale, offset + y * scale) for x, y in polygon]
+    edges = list(zip(pts, pts[1:] + pts[:1]))
+    cov = [0.0] * (BASE * BASE)
+    weight = 1 / (SUB * SUB)
+    for sy in range(BASE * SUB):
+        y = (sy + 0.5) / SUB
+        xs = []
+        for (x0, y0), (x1, y1) in edges:
+            if (y0 <= y < y1) or (y1 <= y < y0):
+                xs.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+        if not xs:
+            continue
+        xs.sort()
+        row = int(y) * BASE
+        for a, b in zip(xs[0::2], xs[1::2]):
+            # Подвыборки по x: центры в (k + 0.5) / SUB.
+            k0 = max(0, math.ceil(a * SUB - 0.5))
+            k1 = min(BASE * SUB - 1, math.floor(b * SUB - 0.5))
+            for k in range(k0, k1 + 1):
+                cov[row + k // SUB] += weight
+    return cov
 
 
-def draw_card(px, py, color, alpha, coverage):
-    """Карточка со светофором поверх (color, alpha); px, py — в единицах карточки."""
-    cx, cy, hw, hh, r = CARD
-    # Мягкая тень под карточкой: глубина без обводки.
-    shadow_distance = rounded_rect_sdf(px, py - SHADOW_OFFSET, cx, cy, hw, hh, r)
-    if shadow_distance < SHADOW_BLUR:
-        strength = clamp((SHADOW_BLUR - shadow_distance) / (2 * SHADOW_BLUR)) * 0.32
-        color, alpha = over(color, alpha, SHADOW, strength)
-    card = coverage(rounded_rect_sdf(px, py, cx, cy, hw, hh, r))
-    if card > 0:
-        color, alpha = over(color, alpha, WHITE, card)
-        for (row_y, length), dot in zip(ROWS, DOTS):
-            if abs(py - row_y) > 60:
-                continue
-            color, alpha = over(color, alpha, dot, coverage(math.hypot(px - DOT_X, py - row_y) - DOT_R))
-            half = length / 2
-            bar = rounded_rect_sdf(px, py, BAR_X + half, row_y, half, BAR_H / 2, BAR_H / 2)
-            color, alpha = over(color, alpha, BAR, coverage(bar))
-    return color, alpha
+def render_base(layer):
+    """Картинка 1024 × 1024 как список (r, g, b, a)."""
+    scale = BASE / 100 * (FOREGROUND_SCALE if layer == 'foreground' else MARK_SCALE)
+    offset = (BASE - 100 * scale) / 2
+    outer = inner = vein = shadow = None
+    if layer != 'background':
+        outer = coverage(closed_shape(OUTER), scale, offset)
+        inner = coverage(closed_shape(INNER), scale, offset)
+        vein = coverage(stroke_shape(VEIN, VEIN_WIDTH), scale, offset)
+        # Мягкая тень знака: тот же лист, сдвинутый вниз и размытый перекрытием нескольких сдвигов.
+        shadow = [0.0] * (BASE * BASE)
+        shifts = [(0, 2.2), (-1.2, 2.8), (1.2, 2.8), (0, 3.6)]
+        for sx, sy in shifts:
+            moved = coverage([(x + sx, y + sy) for x, y in closed_shape(OUTER)], scale, offset)
+            for i, value in enumerate(moved):
+                shadow[i] += value / len(shifts)
+    pixels = []
+    for y in range(BASE):
+        for x in range(BASE):
+            i = y * BASE + x
+            if layer == 'foreground':
+                color, alpha = WHITE, 0.0
+            else:
+                t = clamp((x * 0.3 + y) / (BASE * 1.3))
+                color = mix(BG_TOP, BG_BOTTOM, t)
+                glow = clamp(1 - math.hypot(x - BASE, y - BASE) / (BASE * 0.8)) * 0.8
+                color = mix(color, BG_GLOW, glow * glow)
+                alpha = 1.0
+            if layer != 'background':
+                s = shadow[i] * 0.22
+                if s > 0:
+                    color = mix(color, SHADOW, s) if alpha else color
+                    if not alpha:
+                        alpha = s
+                        color = SHADOW
+                t = clamp((x - y + BASE) / (2 * BASE))
+                for cov, col in ((outer[i], mix(OUTER_FROM, OUTER_TO, t)), (inner[i], mix(INNER_FROM, INNER_TO, t)), (vein[i], WHITE)):
+                    if cov > 0:
+                        cov = min(cov, 1.0)
+                        out_alpha = cov + alpha * (1 - cov)
+                        color = tuple((c * cov + o * alpha * (1 - cov)) / out_alpha for c, o in zip(col, color))
+                        alpha = out_alpha
+            pixels.append((color, alpha))
+    return pixels
 
 
-def render(size, layer):
-    # Расстояния считаем в единицах холста 1024 и переводим в пиксели итогового размера:
-    # сглаживание всегда шириной в один настоящий пиксель.
-    scale = size / BASE
-    card_scale = FOREGROUND_SCALE if layer == 'foreground' else 1.0
+def downsample(pixels, size):
+    if size == BASE:
+        return pixels
+    factor = BASE / size
+    out = []
+    for y in range(size):
+        y0, y1 = int(y * factor), max(int((y + 1) * factor), int(y * factor) + 1)
+        for x in range(size):
+            x0, x1 = int(x * factor), max(int((x + 1) * factor), int(x * factor) + 1)
+            r = g = b = a = 0.0
+            n = 0
+            for yy in range(y0, y1):
+                for xx in range(x0, x1):
+                    (cr, cg, cb), ca = pixels[yy * BASE + xx]
+                    r += cr * ca
+                    g += cg * ca
+                    b += cb * ca
+                    a += ca
+                    n += 1
+            out.append(((r / a, g / a, b / a) if a else (1.0, 1.0, 1.0), a / n))
+    return out
 
-    def coverage(distance):
-        # distance — в единицах карточки; на холсте карточка меньше в card_scale раз.
-        return clamp(0.5 - distance * card_scale * scale)
 
+def write_png(path, size, pixels, with_alpha):
     raw = bytearray()
     for y in range(size):
-        raw.append(0)  # фильтр строки PNG: без фильтра
-        py = (y + 0.5) / scale
+        raw.append(0)
         for x in range(size):
-            px = (x + 0.5) / scale
-            if layer == 'foreground':
-                color, alpha = (1.0, 1.0, 1.0), 0.0
-            else:
-                color, alpha = background(px, py), 1.0
-            if layer != 'background':
-                card_x = BASE / 2 + (px - BASE / 2) / card_scale
-                card_y = BASE / 2 + (py - BASE / 2) / card_scale
-                color, alpha = draw_card(card_x, card_y, color, alpha, coverage)
+            color, alpha = pixels[y * size + x]
             raw.extend(int(round(clamp(c) * 255)) for c in color)
-            if layer == 'foreground':
+            if with_alpha:
                 raw.append(int(round(clamp(alpha) * 255)))
-    return bytes(raw)
 
-
-def write_png(path, size, raw, with_alpha):
     def chunk(kind, data):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xFFFFFFFF)
 
-    color_type = 6 if with_alpha else 2  # RGBA или RGB
+    color_type = 6 if with_alpha else 2
     png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, color_type, 0, 0, 0))
-    png += chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
+    png += chunk(b'IDAT', zlib.compress(bytes(raw), 9)) + chunk(b'IEND', b'')
     path.write_bytes(png)
     print(f'{path.relative_to(MOBILE)}  {size}x{size}  {len(png) // 1024} KB')
 
 
 if __name__ == '__main__':
+    cache = {}
     for relative, size, layer in OUTPUTS:
-        write_png(MOBILE / relative, size, render(size, layer), layer == 'foreground')
+        base_layer = 'full' if layer == 'full' else layer
+        if base_layer not in cache:
+            cache[base_layer] = render_base(base_layer)
+        write_png(MOBILE / relative, size, downsample(cache[base_layer], size), layer == 'foreground')

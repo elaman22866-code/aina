@@ -10,6 +10,8 @@
 // но сравнить эти два файла и есть задача модуля.
 /* eslint-disable import/no-duplicates */
 
+import type * as CarePhotos from './care/photos';
+import type * as CarePhotosWeb from './care/photos.web';
 import type * as Db from './db';
 import type * as DbWeb from './db.web';
 import type * as SecureStore from './secure-storage';
@@ -25,4 +27,5 @@ type Missing<Native, Web, File extends string> = [Exclude<keyof Native, keyof We
 export const dbWebIsComplete: Missing<typeof Db, typeof DbWeb, 'db.web.ts'> = true;
 export const secureStoreWebIsComplete: Missing<typeof SecureStore, typeof SecureStoreWeb, 'secure-storage.web.ts'> =
   true;
+export const carePhotosWebIsComplete: Missing<typeof CarePhotos, typeof CarePhotosWeb, 'care/photos.web.ts'> = true;
 export const shareFileWebIsComplete: Missing<typeof ShareFile, typeof ShareFileWeb, 'share-file.web.ts'> = true;

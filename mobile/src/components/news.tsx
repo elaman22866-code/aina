@@ -37,7 +37,7 @@ export function openNews(item: NewsItem) {
  */
 const CHAT_LIGHT = {
   wallpaper: ['#D5EBC2', '#E9EFCF', '#F6E2CD'],
-  doodle: '#3B7F22',
+  doodle: '#0E7A58',
   doodleOpacity: 0.1,
   bubble: '#FFFFFF',
   bubblePressed: '#EEF3E8',

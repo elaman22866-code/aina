@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
@@ -30,13 +30,21 @@ const GROUP_LOOK: Partial<Record<keyof Messages, { icon: IconName; tint: Tint }>
  * Ассистент: вопросы о продуктах, ответы по каталогу в телефоне. С нейросетью (если она
  * включена в Supabase и человек вошёл) — живой разговор, без неё — ответы по правилам.
  */
-export function AssistantScreen() {
+export function AssistantScreen({ ask, askId }: { ask?: string; askId?: string } = {}) {
   const t = useT();
   const palette = usePalette();
   const tints = useTints();
   const { items, busy, send, reset } = useAssistantChat();
   const [draft, setDraft] = useState('');
   const list = useRef<FlatList<ChatItem>>(null);
+
+  // Вопрос, пришедший с карточки товара, задаём один раз на каждое нажатие (askId).
+  const askedId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!ask || !askId || askedId.current === askId) return;
+    askedId.current = askId;
+    send(ask);
+  }, [ask, askId, send]);
 
   const hasChat = items.length > 0;
 

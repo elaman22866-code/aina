@@ -6,6 +6,7 @@
 // проверяются в watch.test.ts.
 
 import type { NewsItem } from './news/collect';
+import type { RegistryRecord } from './registry';
 import { newsWords } from './news/filter';
 
 export type WatchedProduct = {
@@ -67,4 +68,56 @@ export function newsAlerts(products: WatchedProduct[], news: NewsItem[]): WatchA
     alerts.push({ kind: 'news', key: `news:${item.link}`, news: item, brand: matched[0].brand!, products: matched });
   }
   return alerts;
+}
+
+// ---------- AINA Alert ----------
+// Правила из ТЗ: предупреждение — только по официальному источнику (протокол испытаний, опубликованный КСЭК);
+// новость СМИ показывается отдельно и подписана как неофициальная, её можно выключить; сообщения людей
+// предупреждений не порождают вовсе — их в этом модуле нет.
+
+/** Откуда предупреждение: протокол КСЭК в реестре или публикация СМИ. */
+export type AlertSource = 'official' | 'media';
+
+export const alertSource = (alert: WatchAlert): AlertSource => (alert.kind === 'registry' ? 'official' : 'media');
+
+export type AlertSettings = {
+  /** Показывать ли совпадения бренда в новостях СМИ. Официальные — всегда. */
+  media: boolean;
+};
+
+export const DEFAULT_ALERT_SETTINGS: AlertSettings = { media: true };
+
+export function parseAlertSettings(raw: string | null): AlertSettings {
+  try {
+    const value = JSON.parse(raw ?? '{}') as Partial<AlertSettings>;
+    return { media: typeof value.media === 'boolean' ? value.media : DEFAULT_ALERT_SETTINGS.media };
+  } catch {
+    return DEFAULT_ALERT_SETTINGS;
+  }
+}
+
+/** Официальные — первыми: они важнее и проверены. Порядок внутри группы сохраняется. */
+export function visibleAlerts(alerts: WatchAlert[], settings: AlertSettings, dismissed: ReadonlySet<string>): WatchAlert[] {
+  const shown = alerts.filter((alert) => !dismissed.has(alert.key) && (settings.media || alertSource(alert) === 'official'));
+  return [...shown.filter((a) => alertSource(a) === 'official'), ...shown.filter((a) => alertSource(a) === 'media')];
+}
+
+export type ProducerProtocol = Pick<RegistryRecord, 'year' | 'product' | 'protocol'> & { dangerous: boolean };
+
+/**
+ * Последние протоколы производителя: сначала свежий год, в году — как в реестре. Номера партии в
+ * выгрузке КСЭК нет, поэтому экран просит сверить партию и дату изготовления по упаковке.
+ */
+export function producerProtocols(
+  producer: number,
+  records: RegistryRecord[],
+  isDangerous: (record: RegistryRecord) => boolean,
+  limit = 3,
+): { total: number; latest: ProducerProtocol[] } {
+  const own = records.filter((record) => record.producer === producer);
+  const sorted = [...own].sort((a, b) => b.year - a.year || a.index - b.index);
+  return {
+    total: own.length,
+    latest: sorted.slice(0, limit).map((r) => ({ year: r.year, product: r.product, protocol: r.protocol, dangerous: isDangerous(r) })),
+  };
 }

@@ -1,5 +1,6 @@
-// Цвета приложения. Мир «свежий» (05.10.2026, по образцам GreenBite и Fruits): светлый кремово-мятный
-// фон, белые и «стеклянные» карточки, пастельные шапки «мята → персик» и сочный зелёный бренд.
+// Цвета приложения. Мир AINA (12.10.2026, по макету пользователя): почти белый фон #F8FAF9, белые карточки,
+// мятные подложки #DDF3E8, бежевое тепло #F8EFE6, глубокий изумрудный бренд #0E7A58 и оранжевый #FF8500
+// для «внимание, важное». Красный — только опасность и экстренные действия (103, 112).
 // Светофор оценки — отдельный слой со своим смыслом и своими цветами.
 //
 // Правило, которое нельзя нарушать: цвет никогда не единственный носитель смысла.
@@ -13,32 +14,42 @@ import { useColorScheme } from 'react-native';
 
 import type { Risk } from '@/constants';
 
-/** Зелёный «Состава». Белый текст на нём — 4,95 : 1, сам он как текст на фоне — 4,6 : 1. */
-export const BRAND = '#3B7F22';
+/** Изумрудный AINA. Белый текст на нём — 5,4 : 1, сам он как текст на фоне — 5,2 : 1. */
+export const BRAND = '#0E7A58';
 
 const light = {
-  background: '#F5F8F1',
+  background: '#F8FAF9',
   /** Фон карточек и панелей поверх background */
   surface: '#FFFFFF',
   /** Вторая ступень фона: нажатая строка, дорожка переключателя, скелетоны */
-  surfaceAlt: '#EEF3E8',
-  text: '#16241A',
-  muted: '#5B6B60',
-  border: '#E1E9DA',
+  surfaceAlt: '#EEF5F1',
+  /** Графит: основной текст (13,8 : 1 на фоне) */
+  text: '#263238',
+  muted: '#5C6B66',
+  border: '#E1EAE5',
   /** Действие и выбор: кнопки, выбранная вкладка, ссылки */
   accent: BRAND,
-  /** Мягкая подложка выбранного: чипы, «таблетка» вкладки, подсказки */
-  accentSoft: '#E4F1D8',
-  /** Текст и значки на accentSoft (5,6 : 1) — сам бренд на нём даёт только 4,2 */
-  accentInk: '#2F6A1A',
+  /** Мягкая мятная подложка выбранного: чипы, «таблетка» вкладки, подсказки */
+  accentSoft: '#DDF3E8',
+  /** Текст и значки на accentSoft (6,1 : 1) */
+  accentInk: '#0A5C42',
   onAccent: '#FFFFFF',
-  danger: '#BF3328',
-  warning: '#8A5B00',
-  success: '#1E6B39',
-  /** Пастельные шапки экранов: диагональ «мята → персик» и розовое свечение в углу */
-  heroFrom: '#E2F3D2',
-  heroTo: '#FCE7D7',
-  heroGlow: '#F9D3DA',
+  /** Кнопки «опасно» и «вызвать 103»: белый текст на нём — 4,8 : 1 (макетный #EF4444 дал бы 3,8) */
+  danger: '#D32F2F',
+  dangerSoft: '#FDECEC',
+  dangerInk: '#B42318',
+  warning: '#8A4B00',
+  /** «Внимание, важное» — оранжевый макета; как фон только с тёмным текстом attentionInk */
+  attention: '#FF8500',
+  attentionSoft: '#FFF0DF',
+  attentionInk: '#8A4300',
+  success: '#0F6B4D',
+  /** Бежевое тепло макета: подложки советов и сцен */
+  beige: '#F8EFE6',
+  /** Пастельные шапки экранов: мята → бежевый и тёплое свечение в углу */
+  heroFrom: '#DDF3E8',
+  heroTo: '#F8EFE6',
+  heroGlow: '#FFE2C4',
   /** «Стекло» — полупрозрачные карточки и кнопки поверх пастели */
   glass: 'rgba(255,255,255,0.72)',
   glassBorder: 'rgba(255,255,255,0.95)',
@@ -51,23 +62,29 @@ const light = {
 };
 
 const dark: typeof light = {
-  background: '#0F1712',
-  surface: '#16211A',
-  surfaceAlt: '#1D2B22',
-  text: '#E9F2EB',
-  muted: '#9DB1A4',
-  border: '#273A2E',
-  accent: '#8CCF68',
-  accentSoft: '#213A22',
-  accentInk: '#8CCF68',
-  onAccent: '#0E1D10',
-  danger: '#E36A5E',
+  background: '#0E1513',
+  surface: '#16201D',
+  surfaceAlt: '#1C2A26',
+  text: '#E8F1ED',
+  muted: '#9BB0A8',
+  border: '#26362F',
+  accent: '#4CC79A',
+  accentSoft: '#123A2D',
+  accentInk: '#6FDDB2',
+  onAccent: '#06241A',
+  danger: '#F07167',
+  dangerSoft: '#3B1A18',
+  dangerInk: '#FF8A80',
   warning: '#E8B14C',
-  success: '#6FC58C',
-  heroFrom: '#1A3322',
-  heroTo: '#33281F',
-  heroGlow: '#3D2430',
-  glass: 'rgba(22,33,26,0.72)',
+  attention: '#FFA14A',
+  attentionSoft: '#3A2410',
+  attentionInk: '#FFB870',
+  success: '#5FD3A6',
+  beige: '#2A241E',
+  heroFrom: '#123329',
+  heroTo: '#2E2620',
+  heroGlow: '#3A2A1C',
+  glass: 'rgba(22,32,29,0.72)',
   glassBorder: 'rgba(255,255,255,0.08)',
   photoBackdrop: '#FFFFFF',
 };

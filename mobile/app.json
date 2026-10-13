@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Состав",
+    "name": "AINA",
     "slug": "sostav",
     "scheme": "sostav",
     "version": "0.1.0",
@@ -23,7 +23,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#2F6E20",
+        "backgroundColor": "#DDF3E8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -37,6 +37,7 @@
         "expo-camera",
         {
           "cameraPermission": "Камера нужна, чтобы считать штрихкод или сфотографировать состав продукта.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
@@ -46,8 +47,28 @@
           "useSQLCipher": true
         }
       ],
-      "expo-sharing"
-    ],
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Доступ к фото нужен, чтобы приложить снимки упаковки и чека к обращению в AINA Care.",
+          "cameraPermission": "Камера нужна, чтобы считать штрихкод или сфотографировать состав продукта.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/android-icon-foreground.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
+          "backgroundColor": "#DDF3E8",
+          "dark": {
+            "image": "./assets/images/android-icon-foreground.png",
+            "backgroundColor": "#0E1513"
+          }
+        }
+      ]    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
@@ -56,11 +77,11 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Состав",
-      "shortName": "Состав",
+      "name": "AINA",
+      "shortName": "AINA",
       "lang": "ru",
-      "themeColor": "#E2F3D2",
-      "backgroundColor": "#F5F8F1"
+      "themeColor": "#DDF3E8",
+      "backgroundColor": "#F8FAF9"
     }
   }
 }

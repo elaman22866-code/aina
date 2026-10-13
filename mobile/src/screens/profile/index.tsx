@@ -11,6 +11,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { deleteAccount } from '@/lib/api';
+import { deleteAllIncidents } from '@/lib/care/store';
+import { kaspiStatus } from '@/lib/integrations/kaspi';
 import { wipeCloudData } from '@/lib/cloud';
 import { listScans, wipeLocalData } from '@/lib/db';
 import { dictionaryInfo } from '@/lib/dictionary';
@@ -100,6 +102,7 @@ export function ProfileScreen() {
           if (userId) await wipeCloudData(userId).catch(() => {});
           if (SERVER_ENABLED) await deleteAccount().catch(() => {});
           await wipeLocalData();
+          await deleteAllIncidents().catch(() => {});
         },
       },
     ]);
@@ -313,6 +316,23 @@ export function ProfileScreen() {
         )}
 
         <Card>
+          <SectionTitle icon="notifications-outline" tint="teal">
+            {t('servicesTitle')}
+          </SectionTitle>
+          <Button title={t('alertsTitle')} variant="secondary" icon="notifications-outline" onPress={() => router.push('/alerts')} />
+          <View style={[styles.serviceRow, { borderTopColor: palette.border }]}>
+            <Ionicons name="storefront-outline" size={22} color={palette.muted} />
+            <View style={styles.memberText}>
+              <Text style={[styles.switchLabel, { color: palette.text }]}>{t('kaspiTitle')}</Text>
+              <Text style={{ color: palette.muted }}>
+                {kaspiStatus().state === 'connected' ? t('kaspiConnected') : t('kaspiNotConnected')}
+              </Text>
+              <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('kaspiHint')}</Text>
+            </View>
+          </View>
+        </Card>
+
+        <Card>
           <SectionTitle icon="book-outline" tint="violet">
             {t('dictionary')}
           </SectionTitle>
@@ -388,6 +408,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   memberText: { flex: 1, gap: 2 },
+  serviceRow: { flexDirection: 'row', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   memberAdd: { gap: spacing.sm },
   memberInput: { minHeight: 44 },
 });

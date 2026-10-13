@@ -23,11 +23,14 @@ const TITLE_ENTER = FadeInDown.duration(motion.slow).easing(motion.easing);
 export function ScreenHero({
   title,
   subtitle,
+  heading,
   right,
   children,
 }: {
-  title: string;
+  title?: string;
   subtitle?: string;
+  /** Своя «голова» вместо заголовка — логотип AINA на «Главной». */
+  heading?: ReactNode;
   right?: ReactNode;
   children?: ReactNode;
 }) {
@@ -37,9 +40,11 @@ export function ScreenHero({
       <HeroGradient />
       <Animated.View entering={TITLE_ENTER} style={styles.row}>
         <View style={styles.titles}>
-          <ThemedText variant="title1" accessibilityRole="header" numberOfLines={2}>
-            {title}
-          </ThemedText>
+          {heading ?? (
+            <ThemedText variant="title1" accessibilityRole="header" numberOfLines={2}>
+              {title}
+            </ThemedText>
+          )}
           {subtitle ? (
             <ThemedText variant="subhead" tone="muted">
               {subtitle}

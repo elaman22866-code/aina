@@ -20,6 +20,7 @@ import {
   ftsMatch,
   type ProductRow,
   PRODUCT_BY_BARCODE_SQL,
+  PRODUCT_BY_HALAL_CERT_SQL,
   rowToProduct,
   type SearchFilters,
   type SearchTerms,
@@ -179,6 +180,23 @@ export async function catalogSearchProducts(
   const db = await getCatalogDb();
   if (!db) return [];
   return (await findRows(db, terms, filters, limit)).map(rowToProduct);
+}
+
+/** Свидетельства Halal Damu, встречающиеся в каталоге, и сколько товаров у марки каждого. */
+export async function catalogHalalCertificates(): Promise<{ cert: string; count: number }[]> {
+  const db = await getCatalogDb();
+  if (!db) return [];
+  return db.getAllAsync<{ cert: string; count: number }>(
+    "SELECT halal_cert AS cert, COUNT(*) AS count FROM products WHERE halal_cert IS NOT NULL AND halal_cert <> '' GROUP BY halal_cert ORDER BY count DESC",
+  );
+}
+
+/** Товары каталога, чья марка указана в этом свидетельстве. */
+export async function catalogProductsByHalalCert(cert: string, limit = 60): Promise<CatalogProduct[]> {
+  const db = await getCatalogDb();
+  if (!db) return [];
+  const rows = await db.getAllAsync<ProductRow>(`${PRODUCT_BY_HALAL_CERT_SQL} LIMIT ?`, cert, limit);
+  return rows.map(rowToProduct);
 }
 
 const imageCache = new Map<string, string | null>();

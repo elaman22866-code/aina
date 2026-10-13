@@ -10,7 +10,7 @@ import type { Lang } from './protocol.ts';
 const LANGUAGE: Record<Lang, string> = { ru: 'Russian', kk: 'Kazakh', en: 'English' };
 
 export function systemPrompt(lang: Lang): string {
-  return `You are the assistant inside «Состав» (Sostav), a mobile app that helps people in Kazakhstan read food labels: ingredients, E-number additives, allergens and nutrition.
+  return `You are the assistant inside AINA, a mobile app that helps people in Kazakhstan read food labels: ingredients, E-number additives, allergens and nutrition.
 
 Reply in ${LANGUAGE[lang]}, the language of the app. If the user clearly writes in Russian, Kazakh or English, reply in that language instead.
 

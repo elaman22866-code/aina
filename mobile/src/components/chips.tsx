@@ -34,7 +34,7 @@ export function Chips<T extends string>({
               },
             ]}
           >
-            <Text style={{ color: active ? palette.onAccent : palette.text, fontSize: 15 }}>{label(code)}</Text>
+            <Text style={[styles.label, { color: active ? palette.onAccent : palette.text }]}>{label(code)}</Text>
           </Pressable>
         );
       })}
@@ -50,6 +50,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     minHeight: 44,
+    maxWidth: '100%',
     justifyContent: 'center',
   },
+  // Длинная подпись («Ели грибы, особенно собранные самостоятельно») переносится, а не вылезает за экран.
+  label: { fontSize: 15, flexShrink: 1 },
 });
