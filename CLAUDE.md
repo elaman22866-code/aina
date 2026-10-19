@@ -321,6 +321,17 @@ uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
   (нужны `expo-notifications` и отдельная сборка) — проверка при открытии, экран так и пишет.
 - Kaspi (`lib/integrations/kaspi.ts`): только интерфейс `KaspiProvider` и флаг `KASPI_ENABLED = false`, ни одного
   запроса. Публичного API у Kaspi нет, неофициальные способы запрещены. В профиле — «Kaspi.kz: не подключено».
+## Expo Go без компьютера: EAS Update (19.10.2026)
+
+- Проект привязан к EAS: `@elaman22866/sostav`, projectId `b4be893d-eb62-4131-9191-a1a5daec7ec8` (app.json `extra.eas`, `owner`).
+  `runtimeVersion.policy = "sdkVersion"` (→ `exposdk:57.0.0`): Expo Go открывает только такие обновления — `appVersion`,
+  который ставит `update:configure`, Expo Go не подходит. Каналы в eas.json: development / preview / production.
+- Постоянная ссылка для Expo Go: `exp://u.expo.dev/b4be893d-eb62-4131-9191-a1a5daec7ec8?runtime-version=exposdk:57.0.0&channel-name=preview`
+  (QR — `D:\projects\aina-expo-go-qr.png`). Компьютер и туннель не нужны.
+- Публикация (из `mobile/`): нужен git в PATH (MinGit) и, при сбоях DNS/IPv6, `NODE_OPTIONS=--dns-result-order=ipv4first`:
+  `npx eas-cli@latest update --channel preview --environment preview --message "…" --platform all --non-interactive`.
+  Переменные берутся из EAS-окружения `preview` (там только публичные EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY), не из `.env`.
+- Обновление получает только JS и ресурсы. Нативные модули — только те, что есть в Expo Go SDK 57.
 ## Карточка: замены, магазины, семья
 
 - «Чем заменить» (`lib/alternatives.ts`, `hooks/use-alternatives.ts`, `screens/product/alternatives.tsx`):
