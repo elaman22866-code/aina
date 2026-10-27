@@ -1,22 +1,27 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   Extrapolation,
+  FadeIn,
   interpolate,
+  Keyframe,
+  ReduceMotion,
   type SharedValue,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
+import { Illustration } from '@/components/illustration';
 import { FitBanner } from '@/components/fit-banner';
+import { SEAL_IMPACT_MS } from '@/components/score-ring';
 import { ForWhom } from '@/components/for-whom';
 import { HeroGradient } from '@/components/gradient';
 import { MacroTiles } from '@/components/macro-tiles';
@@ -38,7 +43,7 @@ import { fitFor } from '@/lib/fit';
 import { cachedProduct, isLocalCard, lookupBarcode, refreshProduct } from '@/lib/products';
 import { syncHistory } from '@/lib/sync';
 import type { Analysis, Ingredient, ProductCard } from '@/lib/types';
-import { motion, radius, shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
+import { motion, radius, shadows, spacing, springs, TOUCH_TARGET, usePalette, useTints } from '@/theme';
 
 import { AboutProduct } from './about';
 import { Alternatives } from './alternatives';
@@ -173,18 +178,23 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
 
   // У полки человек часто не смотрит на экран: «не подходит» должно чувствоваться рукой.
   // Только сразу после скана и только один раз — открытие из истории не вибрирует.
+  // Вибрация — в момент, когда «печать вердикта» (кольцо оценки) касается плашки: рука и глаз вместе.
   const buzzed = useRef(false);
   useEffect(() => {
     if (!scannedAt || !fit || buzzed.current || fit.verdict === 'unknown') return;
     // Без профиля личного вердикта нет — вибрируем только на красный состав.
     if (!fit.personalized && fit.composition !== 'red') return;
-    buzzed.current = true;
     const type = {
       avoid: Haptics.NotificationFeedbackType.Error,
       caution: Haptics.NotificationFeedbackType.Warning,
       ok: Haptics.NotificationFeedbackType.Success,
     }[fit.verdict];
-    Haptics.notificationAsync(type).catch(() => {});
+    // Отметка — внутри таймера: если эффект перезапустится до удара, вибрация не потеряется.
+    const timer = setTimeout(() => {
+      buzzed.current = true;
+      Haptics.notificationAsync(type).catch(() => {});
+    }, SEAL_IMPACT_MS);
+    return () => clearTimeout(timer);
   }, [fit, scannedAt]);
 
   const photographIngredients = (code: string) =>
@@ -223,6 +233,9 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
         <TopBar />
         <ScrollView contentContainerStyle={styles.plainContent}>
           <View style={styles.notFound}>
+            <View style={styles.notFoundArt}>
+              <Illustration name="not-found" size={150} breathe />
+            </View>
             <ThemedText variant="title2">{state.pending ? t('pendingTitle') : t('notFoundTitle')}</ThemedText>
             <ThemedText tone="muted">
               {state.pending ? t('pendingText') : SERVER_ENABLED ? t('notFoundText') : t('notFoundTextLocal')}
@@ -243,7 +256,7 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
   return (
     <Screen>
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
-        <ProductStage key={card!.images.front ?? 'none'} uri={card!.images.front} />
+        <ProductStage key={card!.images.front ?? 'none'} uri={card!.images.front} enter={!ZOOM_FROM_LIST || !!scannedAt} />
 
         {/* Лист с содержимым наплывает на сцену скруглёнными углами — как в образце блюда. */}
         <View style={[styles.sheet, { backgroundColor: palette.background }]}>
@@ -383,7 +396,7 @@ function TopBar({
         />
       ) : null}
       <GlassButton label={t('back')} onPress={back}>
-        <Ionicons name="chevron-back" size={24} color={palette.text} />
+        <Icon name="chevron-back" size={24} color={palette.text} />
       </GlassButton>
       {/* Название в панели — подсказка глазам; диктор читает его в самой карточке. */}
       {title ? (
@@ -432,53 +445,94 @@ function GlassButton({
 }
 
 /**
+ * На iOS карточку из списков открывает зум-переход Link.AppleZoom (строка → блюдо). Тогда свой вход
+ * не нужен — он спорил бы с системной анимацией. После скана зума нет: туда ведёт не строка, а камера.
+ */
+const ZOOM_FROM_LIST = Platform.OS === 'ios';
+
+/**
+ * «Почти общий элемент»: фото прилетает из 92 % и проявляется, а пастельная сцена под ним — на 60 мс позже.
+ * Так карточка читается продолжением строки или скана, а не новым экраном. Кривая — motion.easing,
+ * без перелёта: перелёт в карточке один — у «печати вердикта».
+ */
+const PLATE_ENTER = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.92 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.easing },
+}).duration(motion.enter);
+const STAGE_ENTER = FadeIn.duration(motion.enter).delay(60);
+
+/**
  * Сцена с фото товара: пастельный градиент «мята → персик», фото на белом «блюде» с мягкой тенью —
  * как тарелка с салатом в образце. Фото магазинов почти всегда на белом фоне, поэтому белое блюдо
  * делает их частью сцены, а не вырезанной картинкой. Без фото — корзина на том же блюде.
+ *
+ * Блюдо — цель зум-перехода iOS 18+ (`Link.AppleZoomTarget`): из строки списка миниатюра «вырастает»
+ * в него системной анимацией. Где зума нет (Android, браузер, переход из сканера) — `enter` включает
+ * свой «почти общий» вход. С «Уменьшением движения» Reanimated заменяет вход мгновенным появлением.
  */
-function ProductStage({ uri }: { uri?: string | null }) {
+function ProductStage({ uri, enter }: { uri?: string | null; enter: boolean }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState(false);
   const photo = !!uri && !failed;
   return (
     <View style={[styles.stage, { paddingTop: insets.top + STAGE_TOP }]}>
-      <HeroGradient />
-      <View style={[styles.plate, shadows.float, { backgroundColor: photo ? palette.photoBackdrop : palette.surface }]}>
-        <ProductThumb uri={uri} size={PLATE - spacing.xl} style={styles.plateThumb} onError={() => setFailed(true)} />
-      </View>
+      <Animated.View entering={enter ? STAGE_ENTER : undefined} style={StyleSheet.absoluteFill}>
+        <HeroGradient />
+      </Animated.View>
+      <Link.AppleZoomTarget>
+        <Animated.View
+          entering={enter ? PLATE_ENTER : undefined}
+          style={[styles.plate, shadows.float, { backgroundColor: photo ? palette.photoBackdrop : palette.surface }]}
+        >
+          <ProductThumb uri={uri} size={PLATE - spacing.xl} style={styles.plateThumb} onError={() => setFailed(true)} />
+        </Animated.View>
+      </Link.AppleZoomTarget>
     </View>
   );
 }
 
 /**
- * Сердечко «в избранное». Добавили — сердце подпрыгивает (до 125 % и пружиной обратно) и щёлкает
- * вибрацией: это подтверждение, что товар сохранён. Убрали — без праздника, просто контур.
- * С «Уменьшением движения» прыжка нет, остаётся смена значка и цвета.
+ * Сердечко «в избранное». Добавили — контур «наливается» заливкой пружиной `springs.snappy` (без перелёта:
+ * перелёт в карточке один — у «печати вердикта») и одна лёгкая вибрация вместе с картинкой. Убрали —
+ * заливка уходит так же, без вибрации. Цвет — розовый оттенок разделов, не красный: красный в AINA
+ * значит «опасно». С «Уменьшением движения» — короткий кроссфейд без масштаба.
  */
 function FavoriteButton({ saved, label, onToggle }: { saved: boolean; label: string; onToggle: () => void }) {
   const palette = usePalette();
-  const scale = useSharedValue(1);
-  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const tints = useTints();
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(saved ? 1 : 0);
+
+  useEffect(() => {
+    fill.set(
+      reduced
+        ? withTiming(saved ? 1 : 0, { duration: motion.fast })
+        : withSpring(saved ? 1 : 0, { ...springs.snappy, reduceMotion: ReduceMotion.Never }),
+    );
+  }, [saved, reduced, fill]);
+
+  const outline = useAnimatedStyle(() => ({ opacity: 1 - fill.get() }));
+  const solid = useAnimatedStyle(() => ({
+    opacity: fill.get(),
+    transform: [{ scale: reduced ? 1 : 0.6 + 0.4 * fill.get() }],
+  }));
 
   const press = () => {
-    if (!saved) {
-      scale.set(
-        withSequence(
-          withTiming(1.25, { duration: motion.fast, easing: motion.easing }),
-          withSpring(1, { duration: 320, dampingRatio: 0.5 }),
-        ),
-      );
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
+    if (!saved) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onToggle();
   };
 
   return (
     <GlassButton label={label} onPress={press} selected={saved}>
-      <Animated.View style={popStyle}>
-        <Ionicons name={saved ? 'heart' : 'heart-outline'} size={24} color={saved ? palette.danger : palette.text} />
-      </Animated.View>
+      <View style={styles.heart}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.heartLayer, outline]}>
+          <Icon name="heart" size={24} color={palette.text} filled={false} />
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.heartLayer, solid]}>
+          <Icon name="heart" size={24} color={tints.pink.ink} filled />
+        </Animated.View>
+      </View>
     </GlassButton>
   );
 }
@@ -496,6 +550,8 @@ const TITLE_AT = SHEET_TOP + spacing.xl - BAR;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  heart: { width: 24, height: 24 },
+  heartLayer: { alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingBottom: spacing.xxl * 2 },
   plainContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
   center: { textAlign: 'center' },
@@ -520,6 +576,8 @@ const styles = StyleSheet.create({
   titleBlock: { gap: spacing.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   notFound: { gap: spacing.md, paddingVertical: spacing.lg },
+  // Иллюстрация по левому краю, как текст под ней: блок читается сверху вниз одной колонкой.
+  notFoundArt: { alignItems: 'flex-start', marginLeft: -spacing.md },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',

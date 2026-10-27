@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Risk } from '@/constants';
 import { useT } from '@/i18n';
-import { radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
+import { fontFor, radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -69,10 +69,10 @@ export function RiskDot({ risk, size = 12 }: { risk: Risk; size?: number }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   circle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
-  score: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  score: { fontSize: 28, fontVariant: ['tabular-nums'], ...fontFor('700', 'display') },
   texts: { flex: 1, gap: 2 },
-  label: { fontSize: 20, fontWeight: '600' },
-  coverage: { fontSize: 14 },
+  label: { fontSize: 20, ...fontFor('600') },
+  coverage: { fontSize: 14, ...fontFor('400') },
   pill: { minWidth: 44, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, alignItems: 'center' },
   pillDigits: { fontVariant: ['tabular-nums'] },
 });

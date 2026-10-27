@@ -1,6 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { AlertCard } from '@/components/watch-alerts';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle, type IconName } from '@/components/ui';
@@ -35,7 +35,7 @@ export function AlertsScreen() {
     <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
       <View style={[styles.hero, { backgroundColor: palette.accentSoft }]}>
         <View style={[styles.heroIcon, { backgroundColor: palette.surface }]}>
-          <Ionicons name="notifications" size={28} color={palette.accent} />
+          <Icon name="notifications" size={28} color={palette.accent} />
         </View>
         <View style={styles.flex}>
           <ThemedText variant="title3" color={palette.accentInk}>
@@ -52,7 +52,7 @@ export function AlertsScreen() {
       ) : (
         <Card>
           <View style={styles.row}>
-            <Ionicons name="checkmark-circle-outline" size={24} color={palette.accent} />
+            <Icon name="checkmark-circle-outline" size={24} color={palette.accent} />
             <ThemedText variant="body" style={styles.flex}>
               {t('alertsEmpty')}
             </ThemedText>
@@ -103,7 +103,7 @@ export function AlertsScreen() {
         </SectionTitle>
         {rules.map((rule) => (
           <View key={rule.icon} style={styles.row}>
-            <Ionicons name={rule.icon} size={20} color={palette.accent} />
+            <Icon name={rule.icon} size={20} color={palette.accent} />
             <ThemedText variant="subhead" style={styles.flex}>
               {rule.text}
             </ThemedText>

@@ -13,7 +13,7 @@ import { formatNumber } from '@/lib/format';
 import { estimateNova } from '@/lib/nova';
 import { type EnergyPart, energySplit, intakeShare, type Macro, type NutrientLevel, nutrientLevel } from '@/lib/nutrition';
 import type { Nutriments, ProductCard } from '@/lib/types';
-import { NOVA_COLORS, NUTRISCORE_COLORS, RISK_COLORS, spacing, useMacroColors, usePalette } from '@/theme';
+import { fontFor, NOVA_COLORS, NUTRISCORE_COLORS, RISK_COLORS, spacing, useMacroColors, usePalette } from '@/theme';
 
 /** Без этих значений Nutri-Score не посчитать; клетчатка и доля фруктов необязательны. */
 const NUTRISCORE_NEEDS: { key: keyof Nutriments; label: keyof Messages }[] = [
@@ -287,9 +287,9 @@ const styles = StyleSheet.create({
   indent: { paddingLeft: spacing.lg },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
   flex: { flex: 1 },
-  value: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  value: { fontVariant: ['tabular-nums'], ...fontFor('600') },
   rowFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   level: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  levelText: { fontWeight: '600' },
+  levelText: { ...fontFor('600') },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

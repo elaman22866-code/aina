@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Button } from '@/components/ui';
 import { useT } from '@/i18n';
 import { AuthError, type AuthErrorCode, signIn } from '@/lib/auth';
-import { usePalette } from '@/theme';
+import { fontFor, usePalette } from '@/theme';
 
 import { AuthScreen, ErrorText, Field } from './form';
 
@@ -67,5 +67,5 @@ export function SignInScreen({ initialEmail = '' }: { initialEmail?: string }) {
 
 const styles = StyleSheet.create({
   link: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  linkText: { fontSize: 15 },
+  linkText: { fontSize: 15, ...fontFor('400') },
 });

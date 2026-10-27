@@ -2,10 +2,10 @@
 // экран приветствия. Отсюда же берёт свои помощники дашборд реестра.
 
 import { useCallback, useId, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, useColorScheme, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import Svg, { Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { usePalette } from '@/theme';
+import { usePalette, useScheme } from '@/theme';
 
 /** Уникальный id для градиента SVG: в браузере все id на странице общие. */
 export function useSvgId(prefix: string): string {
@@ -31,11 +31,15 @@ export const gradientStyles = StyleSheet.create({
 });
 
 /**
- * Пастельный фон «свежего» мира: диагональ из мятного в персиковый, розовое свечение в правом
- * верхнем углу и два светлых пятна-блика — как в образцах. Текст на нём тёмный (в тёмной теме —
- * светлый на глубоких зелёно-коричневых тонах), контраст от 4,7 : 1 по всей площади.
- * Цвета можно заменить: `glow={null}` — без свечения, `circles={false}` — без бликов.
+ * Пастельный фон «свежего» мира: диагональ из мятного в персиковый, тёплое свечение в правом верхнем
+ * углу и светлый силуэт листа AINA, уходящий за правый край. Лист вместо прежних круглых «пузырей»:
+ * безликие круги на пастели — примета шаблонного интерфейса, а лист — знак AINA, тот же, что в логотипе.
+ * Текст на фоне тёмный (в тёмной теме — светлый на глубоких зелёно-коричневых тонах), контраст
+ * от 4,7 : 1 по всей площади. `glow={null}` — без свечения, `circles={false}` — без листа.
  */
+/** Внешний лист знака AINA (components/logo.tsx), сетка 100 × 100. */
+const LEAF = 'M16 84 C 6 46 38 10 88 12 C 90 60 58 94 16 84 Z';
+
 export function HeroGradient({
   from,
   to,
@@ -51,12 +55,14 @@ export function HeroGradient({
   circles?: boolean;
 }) {
   const palette = usePalette();
-  const darkScheme = useColorScheme() === 'dark';
+  const darkScheme = useScheme() === 'dark';
   const id = useSvgId('hero');
   const [{ width, height }, onLayout] = useFillSize();
   const glowColor = glow === undefined ? palette.heroGlow : glow;
-  // Блики — белые: на пастели заметные, на тёмной подложке еле видные, чтобы не «серели».
-  const blob = darkScheme ? 0.035 : 0.42;
+  // Лист — белый: на пастели заметный, на тёмной подложке еле видный, чтобы не «серел».
+  const blob = darkScheme ? 0.04 : 0.4;
+  // Размер от высоты шапки, но не больше 260: в высокой шапке лист не должен стать главным героем.
+  const leaf = Math.min(260, Math.max(140, height * 1.25));
   return (
     <View style={gradientStyles.fillLayer} onLayout={onLayout}>
       {width > 0 ? (
@@ -76,10 +82,10 @@ export function HeroGradient({
           <Rect width={width} height={height} fill={`url(#${id}-l)`} />
           {glowColor ? <Rect width={width} height={height} fill={`url(#${id}-r)`} /> : null}
           {circles ? (
-            <>
-              <Circle cx={width - 36} cy={height * 0.12} r={Math.min(72, height * 0.45)} fill="#FFFFFF" opacity={blob} />
-              <Circle cx={width * 0.08} cy={height + 24} r={Math.min(110, height * 0.8)} fill="#FFFFFF" opacity={blob * 0.7} />
-            </>
+            <G transform={`translate(${width - leaf * 0.58} ${-leaf * 0.22}) scale(${leaf / 100})`} opacity={blob}>
+              {/* Контур листа из логотипа (сетка 100 × 100). */}
+              <Path d={LEAF} fill="#FFFFFF" />
+            </G>
           ) : null}
         </Svg>
       ) : null}

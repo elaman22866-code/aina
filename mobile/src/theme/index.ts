@@ -16,9 +16,17 @@ export {
   useTints,
 } from './colors';
 export { mixColors } from './mix';
-export { motion } from './motion';
+export { motion, springs } from './motion';
 export { radius } from './radius';
 export { REGISTRY_HERO, type RegistryColors, useRegistryColors } from './registry-colors';
 export { shadows } from './shadows';
 export { spacing, TOUCH_TARGET } from './spacing';
-export { fonts, type TextVariant, typography } from './typography';
+export { FONT_FILES, fontFor, roleOf, type TextVariant, typography } from './typography';
+export {
+  loadThemePreference,
+  type Scheme,
+  setThemePreference,
+  type ThemePreference,
+  useScheme,
+  useThemePreference,
+} from './scheme';

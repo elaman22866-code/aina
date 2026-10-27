@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { HalalStatusCard } from '@/components/halal-status';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
@@ -12,7 +12,7 @@ import { CATALOG_INFO } from '@/lib/catalog';
 import { halalStatus } from '@/lib/halal';
 import { labelCompleteness } from '@/lib/labeling';
 import type { ProductCard } from '@/lib/types';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette } from '@/theme';
 
 /** Дата сборки каталога из его версии «2026-10-12-14994» → «12.10.2026». */
 function catalogDate(): string {
@@ -87,7 +87,7 @@ export function AboutProduct({ card, sourceLabel }: { card: ProductCard; sourceL
           onPress={explain}
           style={[styles.explain, { backgroundColor: palette.accentSoft }]}
         >
-          <Ionicons name="sparkles" size={22} color={palette.accentInk} />
+          <Icon name="sparkles" size={22} color={palette.accentInk} />
           <View style={styles.flex}>
             <ThemedText variant="headline" color={palette.accentInk}>
               {t('aboutExplain')}
@@ -96,7 +96,7 @@ export function AboutProduct({ card, sourceLabel }: { card: ProductCard; sourceL
               {t('aboutExplainHint')}
             </ThemedText>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={palette.accentInk} />
+          <Icon name="chevron-forward" size={18} color={palette.accentInk} />
         </PressableScale>
       ) : null}
     </Card>
@@ -105,7 +105,7 @@ export function AboutProduct({ card, sourceLabel }: { card: ProductCard; sourceL
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bold: { fontWeight: '600' },
+  bold: { ...fontFor('600') },
   row: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   label: { width: 120, paddingTop: 2 },
   value: { flex: 1 },

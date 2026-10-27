@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 
-import { motion } from '@/theme';
+import { motion, shadows } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -19,6 +19,7 @@ export function PressableScale({
   style,
   children,
   scaleTo = 0.97,
+  lift = false,
   disabled,
   onPressIn,
   onPressOut,
@@ -27,6 +28,11 @@ export function PressableScale({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
   scaleTo?: number;
+  /**
+   * Плитка-вход в раздел: при нажатии не проседает, а чуть «приподнимается» (1,02 и тень плавающего
+   * элемента) — переход в раздел читается продолжением плитки.
+   */
+  lift?: boolean;
 }) {
   const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
@@ -47,7 +53,8 @@ export function PressableScale({
       style={[
         style,
         styles.transition,
-        reduced ? { opacity: down ? 0.7 : 1 } : { transform: [{ scale: down ? scaleTo : 1 }] },
+        reduced ? { opacity: down ? 0.7 : 1 } : { transform: [{ scale: down ? (lift ? 1.02 : scaleTo) : 1 }] },
+        lift && down && !reduced && shadows.float,
       ]}
     >
       {children}

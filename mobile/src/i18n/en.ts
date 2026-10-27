@@ -80,6 +80,10 @@ export const en: Messages = {
   searchOffline: 'Offline — searching saved products',
 
   language: 'Language',
+  themeTitle: 'Appearance',
+  themeSystem: 'System',
+  themeLight: 'Light',
+  themeDark: 'Dark',
   myAllergens: 'My allergies and intolerances',
   myAllergensHint: 'Stored on this phone only. Matches are highlighted separately from the overall rating.',
   dictionary: 'Additives database',
@@ -573,6 +577,7 @@ export const en: Messages = {
   homeScanTitle: 'Scan a barcode',
   homeScanHint: 'Check ingredients, quality and safety',
   tileCare: 'Food poisoning help',
+  tileCareHint: 'Check symptoms and log what happened',
   tileIncidents: 'My reports',
   tileRegistry: 'Violations registry',
   tileAssistant: 'AI assistant',

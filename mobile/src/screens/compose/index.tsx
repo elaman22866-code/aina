@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Illustration } from '@/components/illustration';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { SERVER_ENABLED } from '@/constants';
 import { useAuth } from '@/hooks/use-auth';
@@ -15,7 +16,7 @@ import { syncHistory } from '@/lib/sync';
 import type { OcrEngine } from '@/lib/ocr';
 import type { Analysis } from '@/lib/types';
 import { CompositionView } from '@/screens/product/composition';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette } from '@/theme';
 
 export type ComposeParams = {
   text: string;
@@ -146,6 +147,8 @@ export function ComposeScreen(params: ComposeParams) {
       >
         {done ? (
           <Card>
+            {/* Успех — единственный «праздничный» кадр этого экрана: иллюстрация, а не галочка в кружке. */}
+            <Illustration name="success" size={132} breathe />
             <Text style={[styles.title, { color: palette.text }]}>{t('submitted')}</Text>
             <Button title={t('tabScanner')} variant="secondary" onPress={() => router.replace('/')} />
           </Card>
@@ -190,7 +193,7 @@ export function ComposeScreen(params: ComposeParams) {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md },
-  title: { fontSize: 20, fontWeight: '700' },
-  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
-  textArea: { minHeight: 160, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
+  title: { fontSize: 20, ...fontFor('700') },
+  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16, ...fontFor('400') },
+  textArea: { minHeight: 160, fontSize: 14, ...fontFor('400') },
 });

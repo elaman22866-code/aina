@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
@@ -32,7 +32,7 @@ export function CareLink({ card }: { card: ProductCard }) {
       style={[styles.card, { backgroundColor: palette.beige }]}
     >
       <View style={[styles.icon, { backgroundColor: palette.surface }]}>
-        <Ionicons name="medkit-outline" size={22} color={palette.attentionInk} />
+        <Icon name="medkit-outline" size={22} color={palette.attentionInk} />
       </View>
       <View style={styles.flex}>
         <ThemedText variant="headline">{t('productCareTitle')}</ThemedText>
@@ -40,7 +40,7 @@ export function CareLink({ card }: { card: ProductCard }) {
           {t('productCareHint')}
         </ThemedText>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+      <Icon name="chevron-forward" size={18} color={palette.muted} />
     </PressableScale>
   );
 }

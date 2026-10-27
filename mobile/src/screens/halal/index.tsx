@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
@@ -10,7 +10,7 @@ import { useT } from '@/i18n';
 import { CATALOG_INFO, type CatalogProduct, catalogHalalCertificates, catalogProductsByHalalCert, catalogSearchProducts } from '@/lib/catalog';
 import { termsOf } from '@/lib/catalog-queries';
 import { findCertificates, formatCertDate, HALAL_REGISTRY_URL, type HalalCertificate, halalStatus, type HalalStatus, parseHalalCert } from '@/lib/halal';
-import { radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
+import { fontFor, radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
 
 const MIN_QUERY = 2;
 
@@ -81,7 +81,7 @@ export function HalalScreen() {
     <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={[styles.hero, { backgroundColor: palette.accentSoft }]}>
         <View style={[styles.heroIcon, { backgroundColor: palette.surface }]}>
-          <Ionicons name="ribbon" size={28} color={palette.accent} />
+          <Icon name="ribbon" size={28} color={palette.accent} />
         </View>
         <View style={styles.flex}>
           <ThemedText variant="title3" color={palette.accentInk}>
@@ -208,12 +208,12 @@ export function HalalScreen() {
                     </ThemedText>
                   </View>
                 ) : null}
-                <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={palette.muted} />
+                <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={palette.muted} />
               </Pressable>
               {isOpen
                 ? openProducts.map((product) => (
                     <Pressable key={product.barcode} onPress={() => openProduct(product)} accessibilityRole="button" style={styles.subProduct}>
-                      <Ionicons name="cube-outline" size={16} color={palette.muted} />
+                      <Icon name="cube-outline" size={16} color={palette.muted} />
                       <ThemedText variant="subhead" numberOfLines={1} style={styles.flex}>
                         {nameOf(product) ?? product.barcode}
                       </ThemedText>
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   // В вебе у поля ввода своя ширина «на 20 символов» — без нулевой основы оно выталкивает кнопку за край.
   grow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
-  bold: { fontWeight: '700' },
+  bold: { ...fontFor('700') },
   hero: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', padding: spacing.lg, borderRadius: radius.lg },
   heroIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   input: {
@@ -247,6 +247,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: TOUCH_TARGET,
     fontSize: typography.callout.fontSize,
+    ...fontFor('400'),
   },
   result: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   chip: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, maxWidth: 140 },

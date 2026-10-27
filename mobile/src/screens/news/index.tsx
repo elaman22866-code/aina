@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { ChatPill, ChatWallpaper, NEWS_TOPICS, NewsMessage, SourceAvatar, useChatColors } from '@/components/news';
 import { ThemedText } from '@/components/themed-text';
 import { useNews, useNewsSeen } from '@/hooks/use-news';
@@ -11,7 +11,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { formatDay, formatTime } from '@/lib/format';
 import { type ChatRow, chatRows, dayStart, markNewsSeen, type NewsItem, type NewsTopic } from '@/lib/news';
-import { shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
+import { fontFor, shadows, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
 /** `expert` — посты канала эксперта (Qaz Food Safety), остальное — рубрики. */
 type Filter = NewsTopic | 'all' | 'expert';
@@ -123,7 +123,7 @@ export function NewsScreen() {
                 style={styles.tab}
               >
                 <View style={styles.tabInner}>
-                  {f === 'expert' ? <Ionicons name="school-outline" size={16} color={selected ? palette.accent : palette.muted} /> : null}
+                  {f === 'expert' ? <Icon name="school-outline" size={16} color={selected ? palette.accent : palette.muted} /> : null}
                   <ThemedText variant="subhead" color={selected ? palette.accent : palette.muted} style={styles.tabText}>
                     {label(f)}
                   </ThemedText>
@@ -148,7 +148,7 @@ export function NewsScreen() {
               {loading || !feed ? (
                 <ActivityIndicator color={chat.onService} />
               ) : (
-                <Ionicons name="newspaper-outline" size={28} color={chat.onService} />
+                <Icon name="newspaper-outline" size={28} color={chat.onService} />
               )}
               <ThemedText variant="subhead" color={chat.onService} style={styles.center}>
                 {empty}
@@ -174,7 +174,7 @@ export function NewsScreen() {
             // Список перевёрнут: «подвал» — это самый верх чата, приветствие канала.
             ListFooterComponent={
               <View style={[styles.intro, { backgroundColor: chat.service }]}>
-                <Ionicons name="newspaper-outline" size={22} color={chat.onService} />
+                <Icon name="newspaper-outline" size={22} color={chat.onService} />
                 <ThemedText variant="footnote" color={chat.onService} style={styles.center}>
                   {t('newsNote')}
                 </ThemedText>
@@ -195,7 +195,7 @@ export function NewsScreen() {
             accessibilityLabel={t('newsToLatest')}
             style={[styles.down, shadows.float, { backgroundColor: palette.surface, borderColor: palette.border }]}
           >
-            <Ionicons name="chevron-down" size={24} color={palette.muted} />
+            <Icon name="chevron-down" size={24} color={palette.muted} />
           </Pressable>
         ) : null}
       </View>
@@ -209,7 +209,7 @@ export function NewsScreen() {
           accessibilityState={{ busy: loading, disabled: loading }}
           style={({ pressed }) => [styles.barButton, pressed && { opacity: 0.6 }]}
         >
-          {loading ? <ActivityIndicator color={palette.accent} /> : <Ionicons name="refresh" size={20} color={palette.accent} />}
+          {loading ? <ActivityIndicator color={palette.accent} /> : <Icon name="refresh" size={20} color={palette.accent} />}
           <ThemedText variant="headline" color={palette.accent}>
             {loading ? t('newsUpdatingButton') : t('newsRefresh')}
           </ThemedText>
@@ -227,9 +227,9 @@ const styles = StyleSheet.create({
   tabsContent: { paddingHorizontal: spacing.sm },
   tab: { minHeight: TOUCH_TARGET, justifyContent: 'flex-end', paddingHorizontal: spacing.md },
   tabInner: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: spacing.sm },
-  tabText: { fontWeight: '600' },
+  tabText: { ...fontFor('600') },
   count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  countText: { fontWeight: '700' },
+  countText: { ...fontFor('700') },
   indicator: { height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: 'transparent' },
   chat: { flex: 1, overflow: 'hidden' },
   content: { paddingTop: spacing.md, paddingBottom: spacing.lg },

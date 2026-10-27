@@ -37,7 +37,8 @@ export function startAuthAutoRefresh(): () => void {
   const supabase = getSupabase();
   if (!supabase) return () => {};
 
-  const apply = (state: string) => {
+  // AppState.currentState в React Native 0.88 бывает null до первого события — считаем это «не активно».
+  const apply = (state: string | null | undefined) => {
     if (state === 'active') supabase.auth.startAutoRefresh();
     else supabase.auth.stopAutoRefresh();
   };

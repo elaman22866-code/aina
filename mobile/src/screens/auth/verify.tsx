@@ -6,7 +6,7 @@ import { Button } from '@/components/ui';
 import { OTP_LENGTH } from '@/constants';
 import { useT } from '@/i18n';
 import { AuthError, type AuthErrorCode, isCode, resendCode, verifyCode } from '@/lib/auth';
-import { usePalette } from '@/theme';
+import { fontFor, usePalette } from '@/theme';
 
 import { AuthScreen, ErrorText, Field } from './form';
 
@@ -82,8 +82,8 @@ export function VerifyScreen({ email, mode }: { email: string; mode: 'signup' | 
 }
 
 const styles = StyleSheet.create({
-  code: { fontSize: 28, letterSpacing: 8, textAlign: 'center' },
+  code: { fontSize: 28, letterSpacing: 8, textAlign: 'center', ...fontFor('400', 'display') },
   link: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  linkText: { fontSize: 15 },
+  linkText: { fontSize: 15, ...fontFor('400') },
   center: { textAlign: 'center' },
 });

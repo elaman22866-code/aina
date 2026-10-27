@@ -10,9 +10,9 @@
 // Значки разделов и украшения — только не-светофорные оттенки (бирюзовый, синий, фиолетовый,
 // розовый): зелёный или жёлтый значок раздела читался бы как «хорошо» или «спорно».
 
-import { useColorScheme } from 'react-native';
 
 import type { Risk } from '@/constants';
+import { useScheme } from './scheme';
 
 /** Изумрудный AINA. Белый текст на нём — 5,4 : 1, сам он как текст на фоне — 5,2 : 1. */
 export const BRAND = '#0E7A58';
@@ -92,7 +92,7 @@ const dark: typeof light = {
 export type Palette = typeof light;
 
 export function usePalette(): Palette {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useScheme() === 'dark' ? dark : light;
 }
 
 /**
@@ -114,7 +114,7 @@ const RISK_SOFT_DARK: Record<Risk, { soft: string; ink: string }> = {
 };
 
 export function useRiskSoft(): Record<Risk, { soft: string; ink: string }> {
-  return useColorScheme() === 'dark' ? RISK_SOFT_DARK : RISK_SOFT_LIGHT;
+  return useScheme() === 'dark' ? RISK_SOFT_DARK : RISK_SOFT_LIGHT;
 }
 
 export type Tint = 'teal' | 'blue' | 'violet' | 'pink';
@@ -138,7 +138,7 @@ const TINTS_DARK: Record<Tint, { ink: string; soft: string }> = {
 };
 
 export function useTints(): Record<Tint, { ink: string; soft: string }> {
-  return useColorScheme() === 'dark' ? TINTS_DARK : TINTS_LIGHT;
+  return useScheme() === 'dark' ? TINTS_DARK : TINTS_LIGHT;
 }
 
 export type Macro = 'proteins' | 'fat' | 'carbohydrates';
@@ -153,7 +153,7 @@ const MACRO_LIGHT: Record<Macro, string> = { proteins: '#2D64C8', fat: '#AD3263'
 const MACRO_DARK: Record<Macro, string> = { proteins: '#5B8CEB', fat: '#E0558E', carbohydrates: '#8FEBDF' };
 
 export function useMacroColors(): Record<Macro, string> {
-  return useColorScheme() === 'dark' ? MACRO_DARK : MACRO_LIGHT;
+  return useScheme() === 'dark' ? MACRO_DARK : MACRO_LIGHT;
 }
 
 /** Светофор одинаков в обеих темах: это опорный знак, он не должен «плавать». */

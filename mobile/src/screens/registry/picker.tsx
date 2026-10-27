@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { radius, shadows, spacing, TOUCH_TARGET } from '@/theme';
 
@@ -47,7 +47,7 @@ export function FilterPicker<V extends string | number | null>({
             {title}
           </ThemedText>
           <Pressable onPress={onClose} hitSlop={spacing.sm} accessibilityRole="button" accessibilityLabel={t('close')}>
-            <Ionicons name="close" size={24} color={colors.muted} />
+            <Icon name="close" size={24} color={colors.muted} />
           </Pressable>
         </View>
         <FlatList
@@ -74,7 +74,7 @@ export function FilterPicker<V extends string | number | null>({
                 >
                   {item.label}
                 </ThemedText>
-                {active ? <Ionicons name="checkmark" size={20} color={colors.accentInk} /> : null}
+                {active ? <Icon name="checkmark" size={20} color={colors.accentInk} /> : null}
               </Pressable>
             );
           }}

@@ -17,7 +17,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useFillSize, useSvgId } from '@/components/gradient';
 import { ThemedText } from '@/components/themed-text';
-import { fonts, mixColors, motion, radius, REGISTRY_HERO, shadows, spacing, TOUCH_TARGET } from '@/theme';
+import { fontFor, mixColors, motion, radius, REGISTRY_HERO, shadows, spacing, TOUCH_TARGET } from '@/theme';
 
 import { useDash } from './use-dash';
 
@@ -375,9 +375,10 @@ export const dashStyles = StyleSheet.create({
   /** Слой под содержимым на всю площадь родителя, вместе с его отступами; нажатия пропускает. */
   fillLayer: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   flex: { flex: 1 },
-  mono: { fontFamily: fonts.mono, fontVariant: ['tabular-nums'] },
-  semibold: { fontWeight: '600' },
-  heavy: { fontWeight: '700' },
+  // Разряды стоят друг под другом за счёт табличных цифр шрифта — моноширинный Menlo больше не нужен.
+  mono: { fontVariant: ['tabular-nums'] },
+  semibold: { ...fontFor('600') },
+  heavy: { ...fontFor('700') },
   upper: { textTransform: 'uppercase', letterSpacing: 0.8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
@@ -416,7 +417,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, minHeight: TOUCH_TARGET - 8 },
   cell: { paddingVertical: spacing.sm, paddingHorizontal: spacing.sm, justifyContent: 'center' },
   cellRight: { alignItems: 'flex-end' },
-  th: { fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
+  th: { textTransform: 'uppercase', letterSpacing: 0.6, ...fontFor('600') },
   toastLayer: {
     position: 'absolute',
     left: spacing.lg,

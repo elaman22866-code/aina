@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,8 +6,9 @@ import type { Risk } from '@/constants';
 import { type Messages, useT } from '@/i18n';
 import { ingredientTitle, riskCounts } from '@/lib/ingredient-summary';
 import type { Ingredient } from '@/lib/types';
-import { RISK_COLORS, spacing, usePalette } from '@/theme';
+import { fontFor, RISK_COLORS, spacing, usePalette } from '@/theme';
 
+import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 
 const LEGEND: { risk: Risk; label: keyof Messages }[] = [
@@ -120,7 +120,7 @@ function IngredientRow({
           ) : null}
         </View>
         {openable ? (
-          <Ionicons
+          <Icon
             name={onSelect ? 'chevron-forward' : open ? 'remove' : 'add'}
             size={18}
             color={palette.muted}
@@ -149,11 +149,11 @@ const styles = StyleSheet.create({
   dot: { width: 12, paddingTop: 5 },
   chevron: { marginTop: 1 },
   body: { flex: 1, gap: 2 },
-  title: { fontSize: 16 },
+  title: { fontSize: 16, ...fontFor('400') },
   unknown: { fontStyle: 'italic' },
-  sub: { fontSize: 13 },
-  explanation: { fontSize: 14, lineHeight: 20, marginTop: spacing.sm, paddingLeft: spacing.md, borderLeftWidth: 3 },
+  sub: { fontSize: 13, ...fontFor('400') },
+  explanation: { fontSize: 14, lineHeight: 20, marginTop: spacing.sm, paddingLeft: spacing.md, borderLeftWidth: 3, ...fontFor('400') },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
-  legendCount: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  legendCount: { fontVariant: ['tabular-nums'], ...fontFor('600') },
 });

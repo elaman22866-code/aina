@@ -1,12 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { label, producerName, type RegistryFilters } from '@/lib/registry';
 import { VIOLATION_TEXT } from '@/lib/registry-text';
-import { fonts, radius, REGISTRY_HERO, spacing, TOUCH_TARGET, typography } from '@/theme';
+import { fontFor, radius, REGISTRY_HERO, spacing, TOUCH_TARGET, typography } from '@/theme';
 
 import { dashStyles, Segmented, useFillSize, useSvgId } from './parts';
 import { useDash } from './use-dash';
@@ -96,7 +96,7 @@ export const Hero = memo(function Hero({
       <HeroBackground />
 
       <View style={styles.titles}>
-        <ThemedText variant="caption" color={colors.gold} style={styles.eyebrow}>
+        <ThemedText variant="footnote" color={colors.gold} style={styles.eyebrow}>
           {t('registryEyebrow')}
         </ThemedText>
         <ThemedText variant="title1" color={REGISTRY_HERO.text} accessibilityRole="header">
@@ -135,13 +135,13 @@ export const Hero = memo(function Hero({
             >
               {p.text ?? placeholders[p.kind]}
             </ThemedText>
-            <Ionicons name="chevron-down" size={16} color={REGISTRY_HERO.fieldPlaceholder} />
+            <Icon name="chevron-down" size={16} color={REGISTRY_HERO.fieldPlaceholder} />
           </Pressable>
         ))}
       </View>
 
       <View style={styles.field}>
-        <Ionicons name="search" size={16} color={REGISTRY_HERO.fieldPlaceholder} />
+        <Icon name="search" size={16} color={REGISTRY_HERO.fieldPlaceholder} />
         <TextInput
           value={text}
           onChangeText={setText}
@@ -160,7 +160,7 @@ export const Hero = memo(function Hero({
             accessibilityRole="button"
             accessibilityLabel={t('registrySearchClear')}
           >
-            <Ionicons name="close-circle" size={18} color={REGISTRY_HERO.fieldPlaceholder} />
+            <Icon name="close-circle" size={18} color={REGISTRY_HERO.fieldPlaceholder} />
           </Pressable>
         ) : null}
       </View>
@@ -228,7 +228,9 @@ function HeroBackground() {
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.lg, overflow: 'hidden', padding: spacing.lg, paddingTop: spacing.xl, gap: spacing.lg },
   titles: { gap: spacing.sm },
-  eyebrow: { fontFamily: fonts.mono, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1.6 },
+  // Подпись над заголовком — обычным регистром и шрифтом приложения: моноширинный капслок с разрядкой
+  // читался как «шаблонный дашборд», а не как часть AINA.
+  eyebrow: { fontWeight: '600' },
   pickers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   field: {
     flexDirection: 'row',
@@ -240,7 +242,7 @@ const styles = StyleSheet.create({
     backgroundColor: REGISTRY_HERO.field,
   },
   picker: { flexBasis: '45%', flexGrow: 1 },
-  input: { flex: 1, minHeight: TOUCH_TARGET, fontSize: typography.subhead.fontSize, paddingVertical: 0 },
+  input: { flex: 1, minHeight: TOUCH_TARGET, fontSize: typography.subhead.fontSize, paddingVertical: 0, ...fontFor('400') },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

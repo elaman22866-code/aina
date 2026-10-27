@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { EmergencyCallBar } from '@/components/care';
 import { Chips } from '@/components/chips';
 import { ThemedText } from '@/components/themed-text';
@@ -68,7 +68,7 @@ export function CareCheckScreen() {
     <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.content}>
       <View style={[styles.verdict, { backgroundColor: verdict.bg }]} accessibilityLiveRegion="polite">
         <View style={styles.verdictHead}>
-          <Ionicons name={verdict.icon} size={26} color={verdict.ink} />
+          <Icon name={verdict.icon} size={26} color={verdict.ink} />
           <View style={styles.flex}>
             <ThemedText variant="footnote" color={verdict.ink}>
               {t('careResult')}

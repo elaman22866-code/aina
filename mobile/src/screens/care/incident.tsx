@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -6,6 +5,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { CheckRow, Field, YesNo } from '@/components/care';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, CenteredState, Loading, SectionTitle } from '@/components/ui';
@@ -13,7 +13,7 @@ import { useT } from '@/i18n';
 import { evidenceChecklist, type Incident, PHOTO_KINDS, type PhotoKind, type TextField } from '@/lib/care/incident';
 import { deletePhotoFile, keepPhoto } from '@/lib/care/photos';
 import { deleteIncident, loadIncident, saveIncident } from '@/lib/care/store';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette } from '@/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const today = () => {
@@ -249,7 +249,7 @@ export function CareIncidentScreen({ id }: { id: string }) {
                         accessibilityLabel={t('delete')}
                         style={[styles.thumbDelete, { backgroundColor: palette.surface }]}
                       >
-                        <Ionicons name="close" size={14} color={palette.text} />
+                        <Icon name="close" size={14} color={palette.text} />
                       </Pressable>
                     </Pressable>
                   ))}
@@ -259,7 +259,7 @@ export function CareIncidentScreen({ id }: { id: string }) {
                     accessibilityLabel={t('careAddPhoto', { kind: t(`photo_${kind}`) })}
                     style={[styles.thumb, styles.add, { borderColor: palette.accent, backgroundColor: palette.accentSoft }]}
                   >
-                    <Ionicons name="add" size={28} color={palette.accent} />
+                    <Icon name="add" size={28} color={palette.accent} />
                   </Pressable>
                 </ScrollView>
               </View>
@@ -299,7 +299,7 @@ const THUMB = 76;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bold: { fontWeight: '600' },
+  bold: { ...fontFor('600') },
   center: { textAlign: 'center' },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
   row: { flexDirection: 'row', gap: spacing.sm },

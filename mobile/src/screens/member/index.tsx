@@ -8,7 +8,7 @@ import { Button, Card, CenteredState, SectionTitle } from '@/components/ui';
 import { ALLERGEN_CODES, AVOID_CODES, DIET_CODES } from '@/constants';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette } from '@/theme';
 
 /**
  * Член семьи: имя, аллергии, питание и «чего избегать» — те же отметки, что и свои в профиле.
@@ -104,6 +104,6 @@ export function MemberScreen({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
-  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16, ...fontFor('400') },
   footer: { paddingTop: spacing.sm },
 });

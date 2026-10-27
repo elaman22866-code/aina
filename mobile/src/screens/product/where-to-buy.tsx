@@ -1,11 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
 import { catalogStores, type StorePage } from '@/lib/catalog';
-import { radius, spacing, TOUCH_TARGET, usePalette } from '@/theme';
+import { fontFor, radius, spacing, TOUCH_TARGET, usePalette } from '@/theme';
 
 /** Как называть магазин на кнопке. Неизвестный магазин показываем адресом сайта. */
 const STORE_NAMES: Record<string, string> = {
@@ -60,11 +60,11 @@ export function WhereToBuy({ barcode }: { barcode: string | null }) {
                 { backgroundColor: pressed ? palette.accentSoft : palette.surface, borderColor: palette.border },
               ]}
             >
-              <Ionicons name="bag-handle-outline" size={16} color={palette.accentInk} />
+              <Icon name="bag-handle-outline" size={16} color={palette.accentInk} />
               <ThemedText variant="subhead" color={palette.accentInk} style={styles.chipText}>
                 {name}
               </ThemedText>
-              <Ionicons name="open-outline" size={14} color={palette.muted} />
+              <Icon name="open-outline" size={14} color={palette.muted} />
             </Pressable>
           );
         })}
@@ -75,7 +75,7 @@ export function WhereToBuy({ barcode }: { barcode: string | null }) {
 
 const styles = StyleSheet.create({
   block: { gap: spacing.xs },
-  label: { fontWeight: '600' },
+  label: { ...fontFor('600') },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     flexDirection: 'row',
@@ -86,5 +86,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  chipText: { fontWeight: '600' },
+  chipText: { ...fontFor('600') },
 });

@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { useSvgId } from '@/components/gradient';
-import { usePalette } from '@/theme';
+import { fontFor, usePalette } from '@/theme';
 
 /**
  * Знак AINA — лист: тёмный изумрудный снаружи, светлый лист внутри и белая прожилка между ними.
@@ -59,6 +59,6 @@ export function Logo({ size = 40, tagline }: { size?: number; tagline?: string }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  word: { fontWeight: '800', letterSpacing: 1.5 },
-  tagline: { fontSize: 14, fontWeight: '600' },
+  word: { letterSpacing: 1.5, ...fontFor('800', 'display') },
+  tagline: { fontSize: 14, ...fontFor('600') },
 });

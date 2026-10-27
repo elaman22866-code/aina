@@ -1,10 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { catalogImageUrl } from '@/lib/catalog';
 import { radius, usePalette } from '@/theme';
+
+import { Icon } from './icon';
 
 /**
  * Фото товара в плитке. Плитка есть всегда: без фото или если картинка не загрузилась
@@ -77,7 +78,7 @@ export function ProductThumb({
           }}
         />
       ) : (
-        <Ionicons name="basket-outline" size={Math.round(size * 0.42)} color={palette.muted} />
+        <Icon name="basket-outline" size={Math.round(size * 0.42)} color={palette.muted} />
       )}
     </View>
   );

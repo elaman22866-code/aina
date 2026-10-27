@@ -13,15 +13,28 @@ import {
   View,
 } from 'react-native';
 
+import { Illustration, type IllustrationName } from '@/components/illustration';
+
 import { type AuthErrorCode } from '@/lib/auth';
 import { type Messages, useT } from '@/i18n';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette } from '@/theme';
 
 /** Код ошибки Supabase → ключ перевода: authWrongCode, authEmailTaken и так далее. */
 export const authErrorKey = (code: AuthErrorCode): keyof Messages =>
   (`auth${code.charAt(0).toUpperCase()}${code.slice(1)}` as keyof Messages);
 
-export function AuthScreen({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function AuthScreen({
+  title,
+  hint,
+  art,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  /** Иллюстрация над заголовком — на онбординге: экран «настроим под вас» не должен быть голой анкетой. */
+  art?: IllustrationName;
+  children: ReactNode;
+}) {
   const palette = usePalette();
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -30,6 +43,11 @@ export function AuthScreen({ title, hint, children }: { title: string; hint?: st
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
+        {art ? (
+          <View style={styles.art}>
+            <Illustration name={art} size={132} />
+          </View>
+        ) : null}
         <Text style={[styles.title, { color: palette.text }]}>{title}</Text>
         {hint ? <Text style={[styles.hint, { color: palette.muted }]}>{hint}</Text> : null}
         {children}
@@ -61,10 +79,11 @@ export function ErrorText({ code }: { code: AuthErrorCode | null }) {
 }
 
 const styles = StyleSheet.create({
+  art: { alignItems: 'flex-start', marginBottom: -8 },
   content: { padding: spacing.lg, gap: spacing.md, paddingTop: spacing.xl, paddingBottom: spacing.xl * 2 },
-  title: { fontSize: 28, fontWeight: '700' },
-  hint: { fontSize: 15, lineHeight: 21 },
+  title: { fontSize: 28, ...fontFor('700', 'display') },
+  hint: { fontSize: 15, lineHeight: 21, ...fontFor('400') },
   field: { gap: spacing.xs },
-  label: { fontSize: 13 },
-  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 17, minHeight: 48 },
+  label: { fontSize: 13, ...fontFor('400') },
+  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 17, minHeight: 48, ...fontFor('400') },
 });

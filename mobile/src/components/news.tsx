@@ -1,14 +1,14 @@
-import { Ionicons } from '@expo/vector-icons';
 import { memo, type ReactNode, useId } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, type TextStyle, useColorScheme, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useProfile } from '@/hooks/use-profile';
 import { type Messages, useT } from '@/i18n';
 import { formatTime } from '@/lib/format';
 import type { NewsItem, NewsTopic } from '@/lib/news';
-import { radius, spacing, type Tint, usePalette, useTints } from '@/theme';
+import { fontFor, radius, spacing, type Tint, usePalette, useTints, useScheme } from '@/theme';
 
+import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 import type { IconName } from './ui';
 
@@ -55,7 +55,7 @@ const CHAT_DARK: typeof CHAT_LIGHT = {
 };
 
 export function useChatColors() {
-  return useColorScheme() === 'dark' ? CHAT_DARK : CHAT_LIGHT;
+  return useScheme() === 'dark' ? CHAT_DARK : CHAT_LIGHT;
 }
 
 const DOODLES: IconName[] = [
@@ -80,14 +80,14 @@ export const ChatWallpaper = memo(function ChatWallpaper() {
     for (let col = 0; col < cols; col++) {
       const i = row * cols + col;
       // Псевдослучайно, но одинаково при каждом показе: значок, сдвиг и наклон зависят от клетки.
-      const style: TextStyle = {
+      const style: ViewStyle = {
         position: 'absolute',
         left: col * CELL + (row % 2 ? CELL / 2 : 0) + ((i * 13) % 17) - 20,
         top: row * CELL + ((i * 29) % 19) - 12,
         opacity: chat.doodleOpacity,
         transform: [{ rotate: `${((i * 37) % 50) - 25}deg` }],
       };
-      doodles.push(<Ionicons key={i} name={DOODLES[(i * 7 + row * 3) % DOODLES.length]} size={24} color={chat.doodle} style={style} />);
+      doodles.push(<Icon key={i} name={DOODLES[(i * 7 + row * 3) % DOODLES.length]} size={24} color={chat.doodle} style={style} />);
     }
   }
   return (
@@ -159,7 +159,7 @@ export function SourceAvatar({ source, size = 36, icon, tint }: { source: string
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.center]}>
         {icon ? (
-          <Ionicons name={icon} size={Math.round(size * 0.5)} color="#FFFFFF" />
+          <Icon name={icon} size={Math.round(size * 0.5)} color="#FFFFFF" />
         ) : (
           <ThemedText allowFontScaling={false} color="#FFFFFF" style={[styles.initials, { fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.46) }]}>
             {sourceInitials(source)}
@@ -257,7 +257,7 @@ export const NewsMessage = memo(function NewsMessage({ item, showName, showTail 
                 <View style={styles.metaRight}>
                   {post?.views ? (
                     <>
-                      <Ionicons name="eye-outline" size={13} color={palette.muted} />
+                      <Icon name="eye-outline" size={13} color={palette.muted} />
                       <ThemedText variant="caption" tone="muted" style={styles.views}>
                         {post.views}
                       </ThemedText>
@@ -278,7 +278,7 @@ export const NewsMessage = memo(function NewsMessage({ item, showName, showTail 
             accessibilityLabel={t('newsReadInTelegram')}
             style={({ pressed }) => [styles.inlineButton, { backgroundColor: chat.service, opacity: pressed ? 0.75 : 1 }]}
           >
-            <Ionicons name="paper-plane" size={15} color={chat.onService} />
+            <Icon name="paper-plane" size={15} color={chat.onService} />
             <ThemedText variant="subhead" color={chat.onService} style={styles.inlineText}>
               {t('newsReadInTelegram')}
             </ThemedText>
@@ -351,7 +351,7 @@ const bubbleShadow = Platform.select<ViewStyle>({
 const styles = StyleSheet.create({
   wallpaper: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  initials: { fontWeight: '700' },
+  initials: { ...fontFor('700') },
   flex: { flex: 1 },
   messageRow: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: spacing.sm },
   avatarSlot: { width: AVATAR_SIZE, marginRight: spacing.sm },
@@ -366,10 +366,10 @@ const styles = StyleSheet.create({
   },
   bubbleWithTail: { borderBottomLeftRadius: 4 },
   tail: { position: 'absolute', left: -9, bottom: 0 },
-  name: { fontWeight: '700' },
+  name: { ...fontFor('700') },
   excerpt: { marginTop: 2 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
-  tag: { flexShrink: 1, fontWeight: '500' },
+  tag: { flexShrink: 1, ...fontFor('500') },
   metaRight: { flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 'auto' },
   views: { marginRight: spacing.xs },
   signature: { fontStyle: 'italic' },
@@ -382,13 +382,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: spacing.md,
   },
-  inlineText: { fontWeight: '600' },
+  inlineText: { ...fontFor('600') },
   pill: { alignSelf: 'center', paddingHorizontal: spacing.md, paddingVertical: 3, borderRadius: radius.pill },
-  pillText: { fontWeight: '600', textAlign: 'center' },
+  pillText: { textAlign: 'center', ...fontFor('600') },
   chatRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   chatBody: { flex: 1, gap: 2 },
   chatTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   chatBottom: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontWeight: '700' },
+  badgeText: { ...fontFor('700') },
 });

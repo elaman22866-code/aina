@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from 'react';
-import { type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type GestureResponderEvent, type HostInstance, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
@@ -80,7 +80,7 @@ export const MapPanel = memo(function MapPanel({
   };
 
   // Нажатие ловит вся карта; страну под пальцем находим по координатам (см. countryAt).
-  const mapRef = useRef<View>(null);
+  const mapRef = useRef<HostInstance>(null);
   const pressMap = (event: GestureResponderEvent) => {
     const { pageX, pageY } = event.nativeEvent;
     mapRef.current?.measure((_x, _y, w, h, left, top) => {

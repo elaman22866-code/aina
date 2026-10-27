@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Print from 'expo-print';
 import { router, Stack } from 'expo-router';
@@ -6,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Button, CenteredState, type IconName, Loading } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
@@ -13,7 +13,7 @@ import { useT } from '@/i18n';
 import { buildDocument, type DocumentKind, documentHtml, documentText } from '@/lib/care/documents';
 import type { Incident } from '@/lib/care/incident';
 import { loadIncident, saveIncident } from '@/lib/care/store';
-import { radius, shadows, spacing, typography, usePalette } from '@/theme';
+import { fontFor, radius, shadows, spacing, typography, usePalette } from '@/theme';
 
 import { EOTINISH_URL } from './plan';
 
@@ -115,7 +115,7 @@ export function CareDocumentScreen({ id, kind }: { id: string; kind: DocumentKin
       <Stack.Screen options={{ title }} />
 
       <View style={[styles.note, { backgroundColor: palette.attentionSoft }]}>
-        <Ionicons name="information-circle" size={20} color={palette.attentionInk} />
+        <Icon name="information-circle" size={20} color={palette.attentionInk} />
         <ThemedText variant="footnote" color={palette.attentionInk} style={styles.flex}>
           {kind === 'ksek' ? t('careDocNoteKsek') : t('careDocNoteClaim')}
         </ThemedText>
@@ -130,7 +130,7 @@ export function CareDocumentScreen({ id, kind }: { id: string; kind: DocumentKin
             accessibilityRole="button"
             style={[styles.action, { backgroundColor: palette.accentSoft }]}
           >
-            <Ionicons name={action.icon} size={20} color={palette.accentInk} />
+            <Icon name={action.icon} size={20} color={palette.accentInk} />
             <ThemedText variant="subhead" color={palette.accentInk} style={styles.actionLabel} numberOfLines={1}>
               {action.label}
             </ThemedText>
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
   },
-  actionLabel: { flexShrink: 1, fontWeight: '600' },
+  actionLabel: { flexShrink: 1, ...fontFor('600') },
   paper: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: spacing.lg },
-  editor: { fontSize: typography.subhead.fontSize, lineHeight: typography.subhead.lineHeight, minHeight: 320, textAlignVertical: 'top' },
+  editor: { fontSize: typography.subhead.fontSize, lineHeight: typography.subhead.lineHeight, minHeight: 320, textAlignVertical: 'top', ...fontFor('400') },
 });

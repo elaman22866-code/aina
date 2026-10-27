@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
@@ -8,10 +7,11 @@ import { type Messages, useT } from '@/i18n';
 import { dictionaryName } from '@/lib/dictionary';
 import type { Fit, FitReason } from '@/lib/fit';
 import { fitReasonText } from '@/lib/fit-text';
-import { FIT_COLORS, mixColors, motion, radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
+import { fontFor, FIT_COLORS, mixColors, motion, radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
 
+import { Icon } from './icon';
 import { riskLabelKey } from './score-badge';
-import { ScoreRing } from './score-ring';
+import { ScoreRing, useCountUp } from './score-ring';
 import { ThemedText } from './themed-text';
 import type { IconName } from './ui';
 
@@ -68,6 +68,8 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
       ? t(VERDICT_FOR_KEY[fit.verdict], { name: checks.name })
       : t(VERDICT_KEY[fit.verdict]);
   const scoreRisk = fit.composition;
+  // Цифра в кольце набирается вместе с дугой; диктор слышит итог сразу (accessibilityLabel плашки).
+  const shownScore = useCountUp(fit.score ?? 0);
 
   return (
     <Animated.View
@@ -80,7 +82,7 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
         <View style={styles.titleRow}>
           {/* Значок рядом со словом: вердикт читается и без цвета, и в чёрно-белом режиме. */}
           <View style={[styles.icon, { backgroundColor: RISK_COLORS[tone].fill }]}>
-            <Ionicons name={VERDICT_ICON[tone]} size={16} color={RISK_COLORS[tone].onFill} />
+            <Icon name={VERDICT_ICON[tone]} size={16} color={RISK_COLORS[tone].onFill} />
           </View>
           <ThemedText variant="title3" color={look.ink} style={styles.title}>
             {title}
@@ -103,7 +105,7 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
             arc={RISK_COLORS[scoreRisk].fill}
           >
             <ThemedText variant="title3" color={soft[scoreRisk].ink} style={styles.scoreDigits} maxFontSizeMultiplier={1.3}>
-              {fit.score}
+              {shownScore}
             </ThemedText>
             <ThemedText variant="caption" tone="muted" style={styles.scoreScale} maxFontSizeMultiplier={1.15}>
               {t('fitScoreOf')}
@@ -189,9 +191,9 @@ const styles = StyleSheet.create({
   bannerText: { flex: 1, gap: spacing.sm },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   icon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  title: { flex: 1, fontWeight: '700' },
+  title: { flex: 1, ...fontFor('700') },
   score: { alignItems: 'center', gap: spacing.xs },
-  scoreDigits: { fontVariant: ['tabular-nums'], fontWeight: '800' },
+  scoreDigits: { fontVariant: ['tabular-nums'], ...fontFor('800', 'display') },
   // Подпись шкалы прижата к цифрам: вместе они читаются как одно «8 из 100».
   scoreScale: { marginTop: -3 },
   reasons: { gap: spacing.md },

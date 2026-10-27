@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -54,7 +54,7 @@ type PickerConfig = { title: string; value: string | number | null; options: Pic
 export function RegistryScreen({ producer }: { producer?: number | null }) {
   const { t, lang, colors } = useDash();
   const insets = useSafeAreaInsets();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const recordsY = useRef(0);
   const pendingScroll = useRef(false);
 

@@ -1,14 +1,14 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { HeroIconButton, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { type IconName, SectionTitle } from '@/components/ui';
 import { type Messages, useT } from '@/i18n';
 import { SUGGESTIONS } from '@/lib/assistant/suggestions';
-import { radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
+import { fontFor, radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 import { ChatMessage } from './message';
 import { type ChatItem, useAssistantChat } from './use-chat';
@@ -143,7 +143,7 @@ export function AssistantScreen({ ask, askId }: { ask?: string; askId?: string }
           scaleTo={0.9}
           style={[styles.send, canSend && shadows.card, { backgroundColor: canSend ? palette.accent : palette.border }]}
         >
-          <Ionicons name="arrow-up" size={22} color={palette.onAccent} />
+          <Icon name="arrow-up" size={22} color={palette.onAccent} />
         </PressableScale>
       </View>
     </KeyboardAvoidingView>
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET,
     justifyContent: 'center',
   },
-  chipText: { fontWeight: '600' },
+  chipText: { ...fontFor('600') },
   disclaimer: { paddingTop: spacing.sm },
   // Поле ввода — белая «таблетка» на фоне экрана, кнопка отправки — зелёный круг, как в чатах образцов.
   composer: {

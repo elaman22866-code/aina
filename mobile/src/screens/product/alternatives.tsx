@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -39,7 +38,7 @@ export function Alternatives({ card }: { card: ProductCard }) {
             score={item.score}
             image={item.image}
             barcode={item.barcode}
-            onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
+            href={{ pathname: '/product/[id]', params: { id: item.id } }}
           />
         ))}
       </View>

@@ -1,45 +1,33 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeroGradient } from '@/components/gradient';
+import { Illustration } from '@/components/illustration';
 import { Logo } from '@/components/logo';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui';
 import { useAuth } from '@/hooks/use-auth';
 import { useT } from '@/i18n';
-import { motion, shadows, spacing, usePalette } from '@/theme';
+import { fontFor, motion, spacing } from '@/theme';
 
 /**
- * Логотип AINA появляется из 70 %, чуть перескакивает и садится. Это первый экран приложения,
- * его видят один раз — здесь уместен авторский момент.
+ * Логотип AINA проявляется из 92 % без перескока: перелёт в приложении один — у «печати вердикта»
+ * на карточке товара, и первый экран его не повторяет.
  */
 const LOGO_ENTER = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.7 }] },
-  60: { opacity: 1, transform: [{ scale: 1.12 }], easing: motion.easing },
+  0: { opacity: 0, transform: [{ scale: 0.92 }] },
   100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.easing },
 })
-  .duration(420)
+  .duration(motion.slow + 80)
   .delay(150);
 
-/** Фрукты и овощи вокруг «блюда» — как фрукты по краям экранов в образце. Позиции — доли от сцены. */
-const GARNISH = [
-  { emoji: '🍎', x: 0.06, y: 0.12, size: 44 },
-  { emoji: '🥑', x: 0.78, y: 0.04, size: 46 },
-  { emoji: '🍋', x: 0.86, y: 0.58, size: 40 },
-  { emoji: '🥕', x: 0.02, y: 0.66, size: 40 },
-  { emoji: '🍓', x: 0.62, y: 0.84, size: 36 },
-  { emoji: '🥦', x: 0.2, y: 0.88, size: 34 },
-];
-
-const pop = (index: number) =>
-  new Keyframe({
-    0: { opacity: 0, transform: [{ scale: 0.6 }] },
-    100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.easing },
-  })
-    .duration(motion.slow)
-    .delay(250 + index * 60);
+/** Сцена — 3D-иллюстрация «блюдо и лист AINA» (Illustration), проявляется первой и потом еле заметно «дышит». */
+const SCENE_ENTER = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.92 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: motion.easing },
+}).duration(motion.slow + 120);
 
 const rise = (delay: number) => FadeInDown.duration(motion.slow + 80).delay(delay).easing(motion.easing);
 const TITLE_ENTER = rise(430);
@@ -49,7 +37,6 @@ const ACTIONS_ENTER = rise(600);
 /** Первый экран без аккаунта: регистрация, вход и ссылка «без аккаунта» — на пастельной сцене. */
 export function WelcomeScreen() {
   const t = useT();
-  const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { continueAsGuest } = useAuth();
 
@@ -57,27 +44,10 @@ export function WelcomeScreen() {
     <View style={[styles.container, { paddingTop: insets.top + spacing.lg }]}>
       <HeroGradient />
 
-      {/* Сцена: белое «блюдо» с салатом, вокруг — фрукты и овощи. Чистое украшение — для диктора скрыто. */}
-      <View style={styles.scene} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={[styles.plate, shadows.float, { backgroundColor: palette.surface }]}>
-          <Text style={styles.plateEmoji} allowFontScaling={false}>
-            🥗
-          </Text>
-        </View>
-        {GARNISH.map((item, index) => (
-          <Animated.Text
-            key={item.emoji}
-            entering={pop(index)}
-            allowFontScaling={false}
-            style={[
-              styles.garnish,
-              { left: `${item.x * 100}%`, top: `${item.y * 100}%`, fontSize: item.size, lineHeight: item.size * 1.2 },
-            ]}
-          >
-            {item.emoji}
-          </Animated.Text>
-        ))}
-      </View>
+      {/* Сцена: 3D-иллюстрация. Чистое украшение — для диктора скрыта (это делает сама Illustration). */}
+      <Animated.View entering={SCENE_ENTER} style={styles.scene}>
+        <Illustration name="welcome" size={232} breathe />
+      </Animated.View>
 
       <View style={styles.texts}>
         <Animated.View entering={LOGO_ENTER}>
@@ -115,19 +85,15 @@ export function WelcomeScreen() {
   );
 }
 
-const PLATE = 184;
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: spacing.lg, gap: spacing.lg },
   scene: { flex: 1, minHeight: 220, alignItems: 'center', justifyContent: 'center' },
-  plate: { width: PLATE, height: PLATE, borderRadius: PLATE / 2, alignItems: 'center', justifyContent: 'center' },
-  plateEmoji: { fontSize: 96, lineHeight: 112 },
-  garnish: { position: 'absolute' },
   texts: { gap: spacing.md },
   // Заголовок обложки — единственное место крупнее шкалы: это первый экран, а не экран с данными.
-  title: { fontSize: 36, lineHeight: 42, fontWeight: '800' },
+  title: { fontSize: 36, lineHeight: 42, ...fontFor('800', 'display') },
   actions: { gap: spacing.md },
   guest: { alignItems: 'center', paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
-  guestText: { fontWeight: '700' },
+  guestText: { ...fontFor('700') },
   center: { textAlign: 'center' },
 });

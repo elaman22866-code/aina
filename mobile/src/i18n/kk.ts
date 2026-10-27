@@ -80,6 +80,10 @@ export const kk: Messages = {
   searchOffline: 'Желі жоқ — сақталған өнімдер бойынша іздеу',
 
   language: 'Интерфейс тілі',
+  themeTitle: 'Сыртқы түрі',
+  themeSystem: 'Жүйедегідей',
+  themeLight: 'Ашық',
+  themeDark: 'Қараңғы',
   myAllergens: 'Менің аллергияларым мен көтере алмаушылықтарым',
   myAllergensHint: 'Тек осы телефонда сақталады. Сәйкестіктер жалпы бағадан бөлек белгіленеді.',
   dictionary: 'Қоспалар базасы',
@@ -573,6 +577,7 @@ export const kk: Messages = {
   homeScanTitle: 'Штрихкодты сканерлеу',
   homeScanHint: 'Құрамын, сапасын және қауіпсіздігін тексеру',
   tileCare: 'Улану кезіндегі көмек',
+  tileCareHint: 'Жағдайды бағалап, болған оқиғаны жазып алыңыз',
   tileIncidents: 'Менің өтініштерім',
   tileRegistry: 'Бұзушылықтар тізілімі',
   tileAssistant: 'ЖИ-көмекші',

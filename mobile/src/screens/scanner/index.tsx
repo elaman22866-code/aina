@@ -3,22 +3,45 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { css, useReducedMotion } from 'react-native-reanimated';
+import { ActivityIndicator, AppState, type LayoutRectangle, StyleSheet, View } from 'react-native';
+import Animated, {
+  css,
+  interpolateColor,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
+import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
+import { ThemedText } from '@/components/themed-text';
 import { Button, CenteredState, Segmented } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { recognizeIngredients } from '@/lib/ocr';
-import { radius, spacing } from '@/theme';
+import { motion, radius, spacing, springs, usePalette } from '@/theme';
 
 /**
  * Зелёный «Состава», осветлённый для камеры: заметен на любом кадре — от тёмной полки до белой коробки.
  * Это прицел, а не оценка: вердикт товара появится словами на карточке.
  */
 const SCAN_INK = '#9BE27A';
+/** «Нашёл»: изумрудный AINA, осветлённый для тёмного кадра (как акцент тёмной темы). */
+const FOUND_INK = '#4CC79A';
+/**
+ * Сколько показываем «нашёл» перед переходом в карточку: рамка успевает стянуться к коду, и переход
+ * читается как продолжение одного движения, а не как скачок. Меньше — не видно, больше — ожидание.
+ */
+const FOUND_MS = 280;
+/** «Ошибка»: оранжевый «внимание» тёмной темы — не красный: это не опасность, а «попробуйте ещё». */
+const ERROR_INK = '#FFA14A';
+/** Через сколько без кода предлагаем сфотографировать состав: дольше человек уже сам сдаётся. */
+const NO_CODE_HELP_MS = 10000;
 
 /** Линия ходит сверху вниз и обратно внутри рамки: «камера ищет код». Абсолютная и без детей — двигаем `top`. */
 const SWEEP = css.keyframes({
@@ -77,6 +100,32 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
   const [error, setError] = useState<string | null>(null);
   const camera = useRef<CameraView>(null);
   const lastCode = useRef<{ value: string; at: number } | null>(null);
+  // «Нашёл» живёт до ухода с экрана: вернулись к камере — рамка снова ищет.
+  const [found, setFound] = useState(false);
+  // Код долго не находится (нет штрихкода, плохой свет) — показываем кнопку «Сфотографировать состав».
+  const [stuck, setStuck] = useState(false);
+  const searching = mode === 'barcode' && isFocused && appActive && !found;
+  useEffect(() => {
+    if (!searching) return;
+    const timer = setTimeout(() => setStuck(true), NO_CODE_HELP_MS);
+    return () => {
+      clearTimeout(timer);
+      setStuck(false);
+    };
+  }, [searching]);
+  const [frameRect, setFrameRect] = useState<LayoutRectangle | null>(null);
+  const [wrapRect, setWrapRect] = useState<LayoutRectangle | null>(null);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        // Ушли с экрана раньше, чем открылась карточка (переключили вкладку) — не открываем её следом.
+        if (openTimer.current) clearTimeout(openTimer.current);
+        setFound(false);
+      },
+      [],
+    ),
+  );
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
@@ -98,8 +147,13 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
     const now = Date.now();
     if (lastCode.current?.value === data && now - lastCode.current.at < SAME_CODE_COOLDOWN_MS) return;
     lastCode.current = { value: data, at: now };
+    // Одна короткая вибрация — вместе с тем, как рамка стягивается к коду; карточка откроется следом.
     Haptics.selectionAsync().catch(() => {});
-    router.push({ pathname: '/barcode/[code]', params: { code: data, t0: String(now) } });
+    setFound(true);
+    openTimer.current = setTimeout(
+      () => router.push({ pathname: '/barcode/[code]', params: { code: data, t0: String(now) } }),
+      FOUND_MS,
+    );
   }
 
   function openCompose(args: ComposeArgs) {
@@ -138,7 +192,7 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
 
   if (!permission.granted) {
     return (
-      <CenteredState icon="camera-outline" title={t('cameraPermissionTitle')} text={t('cameraPermissionText')}>
+      <CenteredState illustration="camera" title={t('cameraPermissionTitle')} text={t('cameraPermissionText')}>
         {permission.canAskAgain ? <Button title={t('cameraPermissionButton')} onPress={requestPermission} /> : null}
         <Button title={t('enterManually')} variant="secondary" onPress={() => openCompose(EMPTY_COMPOSE)} />
       </CenteredState>
@@ -173,10 +227,18 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
         />
       </View>
 
-      <View pointerEvents="none" style={styles.frameWrap}>
-        <ScanFrame mode={mode} active={isFocused && appActive} />
+      <View pointerEvents="none" style={styles.frameWrap} onLayout={(event) => setWrapRect(event.nativeEvent.layout)}>
+        {frameRect && wrapRect ? <ScanDim frame={frameRect} width={wrapRect.width} height={wrapRect.height} /> : null}
+        <ScanFrame
+          mode={mode}
+          active={isFocused && appActive}
+          state={found ? 'found' : error ? 'error' : 'searching'}
+          onLayout={setFrameRect}
+        />
         <View style={styles.hintPill}>
-          <Text style={styles.hint}>{error ?? (mode === 'barcode' ? t('hintBarcode') : t('hintIngredients'))}</Text>
+          <ThemedText variant="callout" color="#FFFFFF" style={styles.hint}>
+            {error ?? (mode === 'barcode' ? t('hintBarcode') : t('hintIngredients'))}
+          </ThemedText>
         </View>
       </View>
 
@@ -185,7 +247,9 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
           busy ? (
             <View style={styles.busy}>
               <ActivityIndicator color="#FFFFFF" />
-              <Text style={styles.hint}>{t('recognizing')}</Text>
+              <ThemedText variant="callout" color="#FFFFFF" style={styles.hint}>
+                {t('recognizing')}
+              </ThemedText>
             </View>
           ) : (
             <PressableScale
@@ -200,11 +264,59 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
             </PressableScale>
           )
         ) : null}
-        <Pressable onPress={() => openCompose(EMPTY_COMPOSE)} accessibilityRole="button" style={styles.manual}>
-          <Text style={styles.manualText}>{t('enterManually')}</Text>
-        </Pressable>
+        {stuck ? (
+          <GlassButton
+            icon="camera-outline"
+            label={t('scanIngredients')}
+            onPress={() => {
+              setError(null);
+              setChosenMode('ingredients');
+            }}
+          />
+        ) : null}
+        <GlassButton icon="create-outline" label={t('enterManually')} quiet onPress={() => openCompose(EMPTY_COMPOSE)} />
       </View>
     </View>
+  );
+}
+
+/**
+ * «Стеклянная» кнопка поверх камеры — тот же материал, что круглые кнопки над фото товара (TopBar):
+ * светлое матовое стекло с тёмным текстом читается на любом кадре, от тёмной полки до белой коробки.
+ * `quiet` — второстепенное действие: ниже и с меньшим значком.
+ */
+function GlassButton({ icon, label, onPress, quiet }: { icon: IconName; label: string; onPress: () => void; quiet?: boolean }) {
+  const palette = usePalette();
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      scaleTo={0.95}
+      style={[styles.glass, quiet && styles.glassQuiet, { backgroundColor: palette.glass, borderColor: palette.glassBorder }]}
+    >
+      <Icon name={icon} size={quiet ? 18 : 20} color={palette.text} />
+      <ThemedText variant={quiet ? 'subhead' : 'headline'} style={styles.glassLabel}>
+        {label}
+      </ThemedText>
+    </PressableScale>
+  );
+}
+
+/**
+ * Мягкое затемнение вокруг рамки: кадр за прицелом приглушён, внутри — как есть. Вырез того же скругления,
+ * что уголки, поэтому рамка читается окном, а не наклейкой поверх видео.
+ */
+function ScanDim({ frame, width, height }: { frame: LayoutRectangle; width: number; height: number }) {
+  const r = radius.md;
+  const { x, y, width: w, height: h } = frame;
+  const hole =
+    `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}` +
+    `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+      <Path d={`M0 0H${width}V${height}H0Z${hole}`} fill="#000000" fillOpacity={0.38} fillRule="evenodd" />
+    </Svg>
   );
 }
 
@@ -213,18 +325,62 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
  * В режиме штрихкода внутри ходит светящаяся линия: камера ищет код. Линия стоит на паузе,
  * пока экран не виден, а с «Уменьшением движения» не ходит, а мерцает посередине.
  */
-function ScanFrame({ mode, active }: { mode: ScanMode; active: boolean }) {
+type FrameState = 'searching' | 'found' | 'error';
+
+function ScanFrame({
+  mode,
+  active,
+  state,
+  onLayout,
+}: {
+  mode: ScanMode;
+  active: boolean;
+  state: FrameState;
+  onLayout: (rect: LayoutRectangle) => void;
+}) {
   const reduced = useReducedMotion();
+  const found = state === 'found';
+  // «Ошибка»: рамка один раз покачивается («нет») и становится оранжевой. Короткая серия сдвигов,
+  // а не пружина с перелётом. С «Уменьшением движения» — только смена цвета.
+  const shake = useSharedValue(0);
+  const warn = useSharedValue(0);
+  useEffect(() => {
+    warn.set(withTiming(state === 'error' ? 1 : 0, { duration: motion.fast }));
+    if (state !== 'error' || reduced) return;
+    const step = { duration: 55 };
+    shake.set(withSequence(withTiming(-7, step), withTiming(7, step), withTiming(-4, step), withTiming(4, step), withTiming(0, step)));
+  }, [state, reduced, shake, warn]);
+  // Рамка «нашла»: уголки стягиваются к коду пружиной springs.calm (без перелёта) и становятся
+  // изумрудными, линия поиска гаснет. Цвет меняется плавно, но без пружины — это не движение.
+  const pull = useSharedValue(0);
+  const tint = useSharedValue(0);
+  useEffect(() => {
+    pull.set(reduced ? 0 : withSpring(found ? 1 : 0, springs.calm));
+    tint.set(withTiming(found ? 1 : 0, { duration: motion.fast }));
+  }, [found, reduced, pull, tint]);
+  const frame = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }, { scale: 1 - 0.16 * pull.get() }] }));
+  const ink = useAnimatedStyle(() => ({
+    borderColor:
+      warn.get() > 0
+        ? interpolateColor(warn.get(), [0, 1], [SCAN_INK, ERROR_INK])
+        : interpolateColor(tint.get(), [0, 1], [SCAN_INK, FOUND_INK]),
+  }));
+  const line = useAnimatedStyle(() => ({ opacity: 1 - tint.get() }));
   return (
-    <View style={mode === 'barcode' ? styles.frameBarcode : styles.frameText}>
-      <View style={[styles.corner, styles.cornerTL]} />
-      <View style={[styles.corner, styles.cornerTR]} />
-      <View style={[styles.corner, styles.cornerBL]} />
-      <View style={[styles.corner, styles.cornerBR]} />
+    <Animated.View
+      style={[mode === 'barcode' ? styles.frameBarcode : styles.frameText, frame]}
+      onLayout={(event) => onLayout(event.nativeEvent.layout)}
+    >
+      <Animated.View style={[styles.corner, styles.cornerTL, ink]} />
+      <Animated.View style={[styles.corner, styles.cornerTR, ink]} />
+      <Animated.View style={[styles.corner, styles.cornerBL, ink]} />
+      <Animated.View style={[styles.corner, styles.cornerBR, ink]} />
       {mode === 'barcode' ? (
-        <Animated.View style={[styles.line, reduced ? [styles.lineMiddle, scan.glow] : scan.sweep, !active && scan.paused]} />
+        <Animated.View style={[StyleSheet.absoluteFill, line]}>
+          <Animated.View style={[styles.line, reduced ? [styles.lineMiddle, scan.glow] : scan.sweep, !active && scan.paused]} />
+        </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -270,11 +426,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     marginHorizontal: spacing.xl,
   },
-  hint: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
-  },
+  hint: { textAlign: 'center' },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center', gap: spacing.md },
   busy: { alignItems: 'center', gap: spacing.sm, height: 80, justifyContent: 'center' },
   shutter: {
@@ -287,6 +439,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#FFFFFF' },
-  manual: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
-  manualText: { color: '#FFFFFF', fontSize: 16, textDecorationLine: 'underline' },
+  glass: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 52,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  glassQuiet: { minHeight: 44, paddingHorizontal: spacing.lg },
+  glassLabel: { fontWeight: '600' },
 });

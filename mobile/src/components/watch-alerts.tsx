@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -7,8 +6,9 @@ import { useWatchAlerts } from '@/hooks/use-watch';
 import { useT } from '@/i18n';
 import { isDangerous, producerName, registryRecords } from '@/lib/registry';
 import { alertSource, producerProtocols, type WatchAlert } from '@/lib/watch';
-import { radius, shadows, spacing, usePalette } from '@/theme';
+import { fontFor, radius, shadows, spacing, usePalette } from '@/theme';
 
+import { Icon } from './icon';
 import { openNews } from './news';
 import { Pill } from './pill';
 import { ThemedText } from './themed-text';
@@ -99,7 +99,7 @@ export function AlertCard({ alert, onDismiss, detailed }: { alert: WatchAlert; o
         accessibilityHint={official ? t('registryNoticeOpen') : t('newsOpenHint')}
         style={styles.body}
       >
-        <Ionicons name={official ? 'alert-circle-outline' : 'newspaper-outline'} size={22} color={tone} />
+        <Icon name={official ? 'alert-circle-outline' : 'newspaper-outline'} size={22} color={tone} />
         <View style={styles.text}>
           <AlertSourcePill alert={alert} />
           <ThemedText variant="headline">{title}</ThemedText>
@@ -138,7 +138,7 @@ export function AlertCard({ alert, onDismiss, detailed }: { alert: WatchAlert; o
         accessibilityLabel={t('watchDismiss')}
         style={styles.close}
       >
-        <Ionicons name="close" size={20} color={palette.muted} />
+        <Icon name="close" size={20} color={palette.muted} />
       </Pressable>
     </View>
   );
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', borderRadius: radius.lg, borderWidth: 1 },
   body: { flex: 1, flexDirection: 'row', gap: spacing.md, padding: spacing.lg, paddingRight: 0 },
   text: { flex: 1, gap: spacing.xs },
-  action: { fontWeight: '600' },
+  action: { ...fontFor('600') },
   close: { padding: spacing.md },
   all: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
   more: { paddingHorizontal: spacing.xs },

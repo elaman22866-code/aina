@@ -1,24 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { motion, radius, shadows, spacing, usePalette } from '@/theme';
+import { radius, shadows, spacing, usePalette } from '@/theme';
 
+import { Icon } from './icon';
 import { HeroGradient } from './gradient';
 import { PressableScale } from './pressable-scale';
 import { ThemedText } from './themed-text';
 import type { IconName } from './ui';
-
-const TITLE_ENTER = FadeInDown.duration(motion.slow).easing(motion.easing);
 
 /**
  * Шапка вкладки в «свежем» мире: пастельный градиент «мята → персик» под статус-баром, крупный
  * тёмный заголовок, подпись и место для поля поиска, плиток или кнопки. Заменяет системную шапку —
  * поэтому у вкладки `headerShown: false`, а отступ сверху — по безопасной зоне. Низ скруглён:
  * шапка лежит на фоне экрана отдельным листом, как в образцах.
- * Заголовок мягко поднимается при первом показе вкладки — один раз, не при каждом переключении.
+ * Заголовок появляется сразу, без «выплывания»: вкладки переключают десятки раз в день, а движение
+ * в AINA бережём для «печати вердикта».
  */
 export function ScreenHero({
   title,
@@ -38,7 +36,7 @@ export function ScreenHero({
   return (
     <View style={[styles.hero, { paddingTop: insets.top + spacing.md }]}>
       <HeroGradient />
-      <Animated.View entering={TITLE_ENTER} style={styles.row}>
+      <View style={styles.row}>
         <View style={styles.titles}>
           {heading ?? (
             <ThemedText variant="title1" accessibilityRole="header" numberOfLines={2}>
@@ -52,7 +50,7 @@ export function ScreenHero({
           ) : null}
         </View>
         {right}
-      </Animated.View>
+      </View>
       {children}
     </View>
   );
@@ -73,7 +71,7 @@ export function HeroIconButton({ icon, label, onPress }: { icon: IconName; label
       scaleTo={0.92}
       style={[styles.iconButton, shadows.card, { backgroundColor: palette.glass, borderColor: palette.glassBorder }]}
     >
-      <Ionicons name={icon} size={22} color={palette.text} />
+      <Icon name={icon} size={22} color={palette.text} />
     </PressableScale>
   );
 }
@@ -90,7 +88,7 @@ export function HeroStat({ icon, value, label }: { icon: IconName; value: number
       accessible
       accessibilityLabel={`${label}: ${value}`}
     >
-      <Ionicons name={icon} size={16} color={palette.accentInk} />
+      <Icon name={icon} size={16} color={palette.accentInk} />
       <ThemedText variant="title2" maxFontSizeMultiplier={1.3}>
         {value}
       </ThemedText>

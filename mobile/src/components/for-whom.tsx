@@ -1,10 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette } from '@/theme';
 
+import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 
 /**
@@ -41,7 +41,7 @@ export function ForWhom() {
                   : { backgroundColor: palette.surface, borderColor: palette.border },
               ]}
             >
-              <Ionicons name={person.id ? 'people-outline' : 'person-outline'} size={16} color={selected ? palette.onAccent : palette.accentInk} />
+              <Icon name={person.id ? 'people-outline' : 'person-outline'} size={16} color={selected ? palette.onAccent : palette.accentInk} />
               <ThemedText variant="subhead" color={selected ? palette.onAccent : palette.text} style={styles.name}>
                 {person.name}
               </ThemedText>
@@ -55,7 +55,7 @@ export function ForWhom() {
 
 const styles = StyleSheet.create({
   block: { gap: spacing.xs },
-  label: { fontWeight: '600' },
+  label: { ...fontFor('600') },
   chips: { gap: spacing.sm },
   chip: {
     flexDirection: 'row',
@@ -66,5 +66,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  name: { fontWeight: '600' },
+  name: { ...fontFor('600') },
 });

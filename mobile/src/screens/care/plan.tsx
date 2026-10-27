@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, CenteredState, type IconName, Loading, SectionTitle } from '@/components/ui';
 import { useT } from '@/i18n';
@@ -63,11 +63,11 @@ export function CarePlanScreen({ id }: { id: string }) {
           accessibilityRole="button"
           style={[styles.missing, { backgroundColor: palette.attentionSoft }]}
         >
-          <Ionicons name="information-circle" size={22} color={palette.attentionInk} />
+          <Icon name="information-circle" size={22} color={palette.attentionInk} />
           <ThemedText variant="subhead" color={palette.attentionInk} style={styles.flex}>
             {t('careEvidenceMissing', { items: missing.map((item) => t(`evidence_${item.key}`).toLowerCase()).join(', ') })}
           </ThemedText>
-          <Ionicons name="chevron-forward" size={18} color={palette.attentionInk} />
+          <Icon name="chevron-forward" size={18} color={palette.attentionInk} />
         </Pressable>
       ) : null}
 
@@ -79,7 +79,7 @@ export function CarePlanScreen({ id }: { id: string }) {
                 {index + 1}
               </ThemedText>
             </View>
-            <Ionicons name={step.icon} size={22} color={palette.accent} style={styles.stepIcon} />
+            <Icon name={step.icon} size={22} color={palette.accent} style={styles.stepIcon} />
             <View style={styles.flex}>
               <ThemedText variant="headline">{step.title}</ThemedText>
               <ThemedText variant="footnote" tone="muted">
@@ -113,11 +113,11 @@ export function CarePlanScreen({ id }: { id: string }) {
             accessibilityRole="link"
             style={[styles.link, { backgroundColor: palette.accentSoft }]}
           >
-            <Ionicons name="document-outline" size={18} color={palette.accentInk} />
+            <Icon name="document-outline" size={18} color={palette.accentInk} />
             <ThemedText variant="subhead" color={palette.accentInk} style={styles.flex}>
               {link.label}
             </ThemedText>
-            <Ionicons name="open-outline" size={16} color={palette.accentInk} />
+            <Icon name="open-outline" size={16} color={palette.accentInk} />
           </Pressable>
         ))}
       </Card>

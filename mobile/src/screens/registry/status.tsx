@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import type { IconName } from '@/components/ui';
-import { spacing } from '@/theme';
+import { fontFor, spacing } from '@/theme';
 
 import { DashButton, Panel } from './parts';
 import { useDash } from './use-dash';
@@ -38,7 +38,7 @@ export function StatusPanel() {
       {rows.map((row) => (
         <View key={row.title} style={styles.row}>
           <View style={[styles.icon, { backgroundColor: row.bg }]}>
-            <Ionicons name={row.icon} size={18} color={row.color} />
+            <Icon name={row.icon} size={18} color={row.color} />
           </View>
           <View style={styles.flex}>
             <ThemedText variant="subhead" color={colors.text} style={styles.bold}>
@@ -56,7 +56,7 @@ export function StatusPanel() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bold: { fontWeight: '700' },
+  bold: { ...fontFor('700') },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', paddingVertical: spacing.xs },
   icon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

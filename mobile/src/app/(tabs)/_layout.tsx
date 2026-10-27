@@ -1,30 +1,58 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { useEffect } from 'react';
 import { type ColorValue, type GestureResponderEvent, StyleSheet, View } from 'react-native';
-import Animated, { css } from 'react-native-reanimated';
+import Animated, {
+  css,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { type AinaIconName, Glyph } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { useT } from '@/i18n';
-import { motion, shadows, usePalette } from '@/theme';
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
+import { fontFor, motion, shadows, springs, usePalette } from '@/theme';
 
 /**
- * Значок вкладки: у выбранной — закрашенный и на мягкой зелёной «таблетке», у остальных —
- * контур. Таблетка проявляется за 180 мс: вкладки переключают десятки раз в день, поэтому отклик
- * короткий, а содержимое вкладок не «едет» — они равны, а не вложены друг в друга.
+ * Значок вкладки: у выбранной он «наливается» — контур перетекает в заливку пружиной `springs.snappy`
+ * (без перелёта), а под ним проявляется мягкая зелёная «таблетка». Двигается только значок: подпись
+ * не прыгает, содержимое вкладок не «едет» — вкладки равны, а не вложены друг в друга.
+ * С «Уменьшением движения» — короткий кроссфейд без масштаба.
  */
-function icon(outline: IconName, filled: IconName) {
+function icon(name: AinaIconName) {
   const TabIcon = ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => {
     const palette = usePalette();
+    const reduced = useReducedMotion();
+    const fill = useSharedValue(focused ? 1 : 0);
+    useEffect(() => {
+      fill.set(
+        reduced
+          ? withTiming(focused ? 1 : 0, { duration: motion.fast })
+          : withSpring(focused ? 1 : 0, { ...springs.snappy, reduceMotion: ReduceMotion.Never }),
+      );
+    }, [focused, reduced, fill]);
+    const outline = useAnimatedStyle(() => ({ opacity: 1 - fill.get() }));
+    const solid = useAnimatedStyle(() => ({
+      opacity: fill.get(),
+      transform: [{ scale: reduced ? 1 : 0.86 + 0.14 * fill.get() }],
+    }));
+    const tint = String(color);
+    const glyphSize = size - 2;
     return (
       <Animated.View style={[styles.pill, pill.transition, { backgroundColor: focused ? palette.accentSoft : 'transparent' }]}>
-        <Ionicons name={focused ? filled : outline} color={color} size={size - 2} />
+        <Animated.View style={[styles.layer, outline]}>
+          <Glyph name={name} size={glyphSize} color={tint} />
+        </Animated.View>
+        <Animated.View style={[styles.layer, solid]}>
+          <Glyph name={name} size={glyphSize} color={tint} filled knockout={palette.accentSoft} />
+        </Animated.View>
       </Animated.View>
     );
   };
-  TabIcon.displayName = `TabIcon(${filled})`;
+  TabIcon.displayName = `TabIcon(${name})`;
   return TabIcon;
 }
 
@@ -54,7 +82,7 @@ function ScanTabButton({
         scaleTo={0.92}
         style={[styles.fab, shadows.float, { backgroundColor: palette.accent, borderColor: palette.surface }]}
       >
-        <Ionicons name="scan" size={28} color={palette.onAccent} />
+        <Glyph name="scan" size={30} color={palette.onAccent} />
       </PressableScale>
     </View>
   );
@@ -67,6 +95,9 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Вкладки равны, поэтому не «едут» друг за другом: меняется только содержимое, кроссфейдом 120 мс.
+        animation: 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: motion.fast } },
         tabBarActiveTintColor: palette.accent,
         tabBarInactiveTintColor: palette.muted,
         tabBarStyle: [styles.bar, { backgroundColor: palette.surface, borderTopColor: palette.border }],
@@ -74,8 +105,8 @@ export default function TabsLayout() {
       }}
     >
       {/* У вкладок своя пастельная шапка внутри экрана (ScreenHero), системной нет. */}
-      <Tabs.Screen name="search" options={{ title: t('tabHome'), tabBarIcon: icon('home-outline', 'home') }} />
-      <Tabs.Screen name="registry" options={{ title: t('tabRegistry'), tabBarIcon: icon('stats-chart-outline', 'stats-chart') }} />
+      <Tabs.Screen name="search" options={{ title: t('tabHome'), tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="registry" options={{ title: t('tabRegistry'), tabBarIcon: icon('registry') }} />
       <Tabs.Screen
         name="index"
         options={{
@@ -91,9 +122,9 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="assistant"
-        options={{ title: t('tabAssistant'), tabBarIcon: icon('chatbubble-ellipses-outline', 'chatbubble-ellipses') }}
+        options={{ title: t('tabAssistant'), tabBarIcon: icon('assistant') }}
       />
-      <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('profile') }} />
     </Tabs>
   );
 }
@@ -111,7 +142,9 @@ const FAB = 62;
 const styles = StyleSheet.create({
   bar: { borderTopWidth: StyleSheet.hairlineWidth, overflow: 'visible' },
   pill: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  label: { fontWeight: '600', fontSize: 11 },
+  // Контур и заливка лежат друг на друге: переход — это смена прозрачности, раскладка не меняется.
+  layer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 11, ...fontFor('600') },
   fabSlot: { flex: 1, alignItems: 'center', overflow: 'visible' },
   // Кнопка поднята на треть над панелью: её видно сразу, но она не закрывает содержимое экрана.
   fab: {

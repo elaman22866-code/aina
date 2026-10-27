@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { radius, spacing, type Tint, usePalette, useTints } from '@/theme';
+import { fontFor, radius, spacing, type Tint, usePalette, useTints } from '@/theme';
 
+import { Icon } from './icon';
 import { ThemedText } from './themed-text';
 import type { IconName } from './ui';
 
@@ -31,7 +31,7 @@ export function Pill({
   const ink = tint ? tints[tint].ink : (onFill ?? palette.text);
   return (
     <View style={[styles.pill, { backgroundColor: background, borderColor: tint ? background : (fill ?? palette.border) }, style]}>
-      {icon ? <Ionicons name={icon} size={14} color={ink} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+      {icon ? <Icon name={icon} size={14} color={ink} /> : null}
       <ThemedText variant="footnote" color={ink} numberOfLines={1} style={tint && styles.tinted}>
         {label}
       </ThemedText>
@@ -50,5 +50,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     alignSelf: 'flex-start',
   },
-  tinted: { fontWeight: '600' },
+  tinted: { ...fontFor('600') },
 });

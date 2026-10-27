@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { EmergencySigns } from '@/components/care';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
@@ -25,7 +25,7 @@ export function CareHubScreen({ scrollToIncidents }: { scrollToIncidents?: boole
   const { profile } = useProfile();
   const [incidents, setIncidents] = useState<Incident[] | null>(null);
   const [incidentsY, setIncidentsY] = useState(0);
-  const [scroller, setScroller] = useState<ScrollView | null>(null);
+  const [scroller, setScroller] = useState<ScrollViewInstance | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,7 +55,7 @@ export function CareHubScreen({ scrollToIncidents }: { scrollToIncidents?: boole
     >
       <View style={[styles.hero, { backgroundColor: palette.accentSoft }]}>
         <View style={[styles.heroIcon, { backgroundColor: palette.surface }]}>
-          <Ionicons name="medkit" size={28} color={palette.accent} />
+          <Icon name="medkit" size={28} color={palette.accent} />
         </View>
         <View style={styles.flex}>
           <ThemedText variant="title3" color={palette.accentInk}>
@@ -91,7 +91,7 @@ export function CareHubScreen({ scrollToIncidents }: { scrollToIncidents?: boole
               style={[styles.incident, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
             >
               <View style={[styles.incidentIcon, { backgroundColor: palette.beige }]}>
-                <Ionicons name="document-text-outline" size={22} color={palette.attentionInk} />
+                <Icon name="document-text-outline" size={22} color={palette.attentionInk} />
               </View>
               <View style={styles.flex}>
                 <ThemedText variant="headline" numberOfLines={1}>
@@ -101,7 +101,7 @@ export function CareHubScreen({ scrollToIncidents }: { scrollToIncidents?: boole
                   {formatDay(new Date(incident.updatedAt), profile.lang)} · {t('careEvidenceCount', progress)}
                 </ThemedText>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+              <Icon name="chevron-forward" size={18} color={palette.muted} />
             </PressableScale>
           );
         })}
@@ -124,7 +124,7 @@ function ActionCard({ icon, title, hint, onPress }: { icon: IconName; title: str
       style={[styles.action, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
     >
       <View style={[styles.actionIcon, { backgroundColor: palette.accentSoft }]}>
-        <Ionicons name={icon} size={24} color={palette.accent} />
+        <Icon name={icon} size={24} color={palette.accent} />
       </View>
       <View style={styles.flex}>
         <ThemedText variant="headline">{title}</ThemedText>
@@ -132,7 +132,7 @@ function ActionCard({ icon, title, hint, onPress }: { icon: IconName; title: str
           {hint}
         </ThemedText>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={palette.muted} />
+      <Icon name="chevron-forward" size={20} color={palette.muted} />
     </PressableScale>
   );
 }

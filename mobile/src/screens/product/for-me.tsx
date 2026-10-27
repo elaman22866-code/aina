@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { AllergenWarning } from '@/components/allergen-warning';
 import { FitReasonList } from '@/components/fit-banner';
 import { RiskDot } from '@/components/score-badge';
@@ -129,7 +129,7 @@ function FlaggedRow({ item, last, onPress }: { item: Ingredient; last: boolean; 
           {label}
         </ThemedText>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+      <Icon name="chevron-forward" size={18} color={palette.muted} />
     </Pressable>
   );
 }

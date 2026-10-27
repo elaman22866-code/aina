@@ -3,7 +3,7 @@
 // «Хром» — фон, линии, акцент выбора и шапка — с 05.10.2026 из «свежего» мира приложения: кремово-мятный
 // фон, зелёный акцент и глубокая зелёная шапка с белым текстом. Остальные экраны эти цвета не используют.
 
-import { useColorScheme } from 'react-native';
+import { useScheme } from './scheme';
 
 const light = {
   background: '#F8FAF9',
@@ -100,5 +100,5 @@ export const REGISTRY_HERO = {
 export type RegistryColors = typeof light;
 
 export function useRegistryColors(): RegistryColors {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useScheme() === 'dark' ? dark : light;
 }

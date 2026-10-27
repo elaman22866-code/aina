@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
@@ -7,17 +6,18 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
 
+import { Icon } from '@/components/icon';
+import { Illustration, type IllustrationName } from '@/components/illustration';
 import { NewsChatRow, SourceAvatar } from '@/components/news';
 import { PressableScale } from '@/components/pressable-scale';
 import { Logo } from '@/components/logo';
 import { HeroIconButton, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
-import { type IconName, SectionTitle } from '@/components/ui';
+import { CenteredState, type IconName, SectionTitle } from '@/components/ui';
 import { WatchAlerts } from '@/components/watch-alerts';
 import { SERVER_ENABLED } from '@/constants';
 import { useNews, useNewsSeen } from '@/hooks/use-news';
@@ -29,7 +29,7 @@ import { dayStart, type NewsItem } from '@/lib/news';
 import { normalizeBarcode, searchCategory, searchProducts } from '@/lib/products';
 import type { ProductSummary } from '@/lib/types';
 import { ListsScreen, ProductRow } from '@/screens/lists';
-import { radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
+import { fontFor, radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 const MIN_QUERY = 2;
 
@@ -112,7 +112,7 @@ export function SearchScreen() {
           {firstName ? t('homeGreetingName', { name: firstName }) : t('homeGreeting')} {t('homeSubtitle')}
         </ThemedText>
         <View style={[styles.field, shadows.card, { backgroundColor: palette.surface, borderColor: palette.glassBorder }]}>
-          <Ionicons name="search" size={20} color={palette.muted} />
+          <Icon name="search" size={20} color={palette.muted} />
           <TextInput
             value={query}
             onChangeText={type}
@@ -131,7 +131,7 @@ export function SearchScreen() {
               accessibilityLabel={t('cancel')}
               style={styles.clear}
             >
-              <Ionicons name="close-circle" size={20} color={palette.muted} />
+              <Icon name="close-circle" size={20} color={palette.muted} />
             </Pressable>
           ) : null}
         </View>
@@ -152,11 +152,11 @@ export function SearchScreen() {
           onPress={() => router.push({ pathname: '/barcode/[code]', params: { code: typedBarcode } })}
           accessibilityRole="button"
         >
-          <Ionicons name="barcode-outline" size={22} color={palette.accent} />
+          <Icon name="barcode-outline" size={22} color={palette.accent} />
           <ThemedText variant="callout" tone="accent" style={styles.grow}>
             {t('searchByBarcode', { code: typedBarcode })}
           </ThemedText>
-          <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+          <Icon name="chevron-forward" size={18} color={palette.muted} />
         </Pressable>
       ) : null}
 
@@ -169,10 +169,8 @@ export function SearchScreen() {
           contentContainerStyle={styles.results}
           ListEmptyComponent={
             searched && !typedBarcode ? (
-              <ThemedText tone="muted" style={[styles.center, styles.empty]}>
-                {category ? t('categoryEmpty') : t('searchEmpty')}
-              </ThemedText>
-            ) : null
+              <CenteredState illustration="empty-search" text={category ? t('categoryEmpty') : t('searchEmpty')} fill={false} />
+            ) : undefined
           }
           renderItem={({ item }) => (
             <ProductRow
@@ -182,7 +180,7 @@ export function SearchScreen() {
               score={item.score}
               image={item.image}
               barcode={item.barcode}
-              onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
+              href={{ pathname: '/product/[id]', params: { id: item.id } }}
             />
           )}
         />
@@ -218,7 +216,7 @@ function ScanCard() {
       style={[styles.scanCard, shadows.card, { backgroundColor: palette.accent }]}
     >
       <View style={styles.scanIcon}>
-        <Ionicons name="scan" size={28} color={palette.onAccent} />
+        <Icon name="scan" size={28} color={palette.onAccent} />
       </View>
       <View style={styles.grow}>
         <ThemedText variant="headline" color={palette.onAccent}>
@@ -228,55 +226,117 @@ function ScanCard() {
           {t('homeScanHint')}
         </ThemedText>
       </View>
-      <Ionicons name="chevron-forward" size={22} color={palette.onAccent} />
+      <Icon name="chevron-forward" size={22} color={palette.onAccent} />
     </PressableScale>
   );
 }
 
-type Tile = { key: string; icon: IconName; tint: Tint; label: string; onPress: () => void };
+type Shortcut = { key: string; icon: IconName; tint: Tint; label: string; onPress: () => void; art?: IllustrationName };
 
 /**
- * Быстрые разделы плитками по два в ряд, как в макете: помощь при отравлении и мои обращения
- * (AINA Care), HALAL, реестр нарушений, ИИ-помощник и новости. Значки — не-светофорные оттенки:
- * раздел не должен читаться как «хорошо» или «опасно».
+ * Быстрые разделы — не шесть одинаковых плиток, а по важности: размер плитки = вес раздела.
+ * Помощь при отравлении — самое срочное, поэтому крупная тёплая плитка слева с подсказкой, а внизу неё —
+ * «Мои обращения» (это часть той же помощи); HALAL и реестр — две плитки справа; ассистент и новости —
+ * двумя «таблетками» ниже.
+ * Крупные плитки — с 3D-иллюстрацией раздела (Illustration), «таблетки» — со значком. Значки — не-светофорные
+ * оттенки: раздел не должен читаться как «хорошо» или «опасно».
  */
 function QuickTiles() {
   const t = useT();
   const palette = usePalette();
   const tints = useTints();
-  const tiles: Tile[] = [
-    { key: 'care', icon: 'medkit-outline', tint: 'pink', label: t('tileCare'), onPress: () => router.push('/care') },
+  const side: Shortcut[] = [
+    { key: 'halal', icon: 'ribbon-outline', tint: 'teal', art: 'halal', label: t('tileHalal'), onPress: () => router.push('/halal') },
     {
-      key: 'incidents',
-      icon: 'folder-open-outline',
-      tint: 'blue',
-      label: t('tileIncidents'),
-      onPress: () => router.push({ pathname: '/care', params: { section: 'incidents' } }),
+      key: 'registry',
+      icon: 'shield-checkmark-outline',
+      tint: 'violet',
+      art: 'registry',
+      label: t('tileRegistry'),
+      onPress: () => router.navigate('/registry'),
     },
-    { key: 'halal', icon: 'ribbon-outline', tint: 'teal', label: t('tileHalal'), onPress: () => router.push('/halal') },
-    { key: 'registry', icon: 'shield-checkmark-outline', tint: 'violet', label: t('tileRegistry'), onPress: () => router.navigate('/registry') },
+  ];
+  const links: Shortcut[] = [
     { key: 'assistant', icon: 'sparkles-outline', tint: 'violet', label: t('tileAssistant'), onPress: () => router.navigate('/assistant') },
     { key: 'news', icon: 'newspaper-outline', tint: 'blue', label: t('tileNews'), onPress: () => router.push('/news') },
   ];
   return (
-    <View style={styles.tiles}>
-      {tiles.map((tile) => (
-        <PressableScale
-          key={tile.key}
-          accessibilityRole="button"
-          accessibilityLabel={tile.label}
-          onPress={tile.onPress}
-          scaleTo={0.96}
-          style={[styles.quick, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-        >
-          <View style={[styles.quickIcon, { backgroundColor: tints[tile.tint].soft }]}>
-            <Ionicons name={tile.icon} size={22} color={tints[tile.tint].ink} />
-          </View>
-          <ThemedText variant="subhead" style={styles.quickLabel} numberOfLines={2}>
-            {tile.label}
-          </ThemedText>
-        </PressableScale>
-      ))}
+    <View style={styles.services}>
+      <View style={styles.bento}>
+        {/* Две отдельные цели нажатия в одной плитке: сама помощь и список обращений — не вложенные. */}
+        <View style={[styles.careTile, { backgroundColor: palette.beige, borderColor: palette.border }]}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`${t('tileCare')}. ${t('tileCareHint')}`}
+            onPress={() => router.push('/care')}
+            // Без lift: основная часть плитки прозрачная, тень на iOS легла бы на текст, а не на плитку.
+            scaleTo={0.97}
+            style={styles.careMain}
+          >
+            <Illustration name="care" size={68} />
+            <View style={styles.careText}>
+              <ThemedText variant="title3" style={styles.careTitle}>
+                {t('tileCare')}
+              </ThemedText>
+              <ThemedText variant="footnote" tone="muted">
+                {t('tileCareHint')}
+              </ThemedText>
+            </View>
+          </PressableScale>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t('tileIncidents')}
+            onPress={() => router.push({ pathname: '/care', params: { section: 'incidents' } })}
+            scaleTo={0.95}
+            style={[styles.careLink, { backgroundColor: palette.surface }]}
+          >
+            <Icon name="folder-open-outline" size={16} color={tints.blue.ink} />
+            <ThemedText variant="footnote" style={styles.linkLabel} numberOfLines={1}>
+              {t('tileIncidents')}
+            </ThemedText>
+          </PressableScale>
+        </View>
+        <View style={styles.sideTiles}>
+          {side.map((tile) => (
+            <PressableScale
+              key={tile.key}
+              accessibilityRole="button"
+              accessibilityLabel={tile.label}
+              onPress={tile.onPress}
+              lift
+              style={[styles.sideTile, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            >
+              {tile.art ? (
+                <Illustration name={tile.art} size={44} />
+              ) : (
+                <View style={[styles.sideIcon, { backgroundColor: tints[tile.tint].soft }]}>
+                  <Icon name={tile.icon} size={20} color={tints[tile.tint].ink} />
+                </View>
+              )}
+              <ThemedText variant="subhead" style={styles.sideLabel} numberOfLines={2}>
+                {tile.label}
+              </ThemedText>
+            </PressableScale>
+          ))}
+        </View>
+      </View>
+      <View style={styles.links}>
+        {links.map((link) => (
+          <PressableScale
+            key={link.key}
+            accessibilityRole="button"
+            accessibilityLabel={link.label}
+            onPress={link.onPress}
+            scaleTo={0.95}
+            style={[styles.link, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <Icon name={link.icon} size={18} color={tints[link.tint].ink} />
+            <ThemedText variant="subhead" style={styles.linkLabel} numberOfLines={1}>
+              {link.label}
+            </ThemedText>
+          </PressableScale>
+        ))}
+      </View>
     </View>
   );
 }
@@ -298,15 +358,16 @@ function ProfileButton({ label, initial }: { label: string; initial?: string }) 
           {initial.toUpperCase()}
         </ThemedText>
       ) : (
-        <Ionicons name="person" size={20} color={palette.accentInk} />
+        <Icon name="person" size={20} color={palette.accentInk} />
       )}
     </PressableScale>
   );
 }
 
 /**
- * Категории — круглые плитки с эмодзи, как «Salads · Bowls · Smoothies» в образце. Эмодзи вместо
- * фотографий: живая «еда» без загрузки картинок, в любой теме. Подложки — не-светофорные оттенки.
+ * Категории — строка «таблеток» с эмодзи: одна строка высотой в палец вместо ряда больших кругов,
+ * чтобы под ней сразу были видны новости и история. Эмодзи — живая «еда» без загрузки картинок
+ * в любой теме; подложки — не-светофорные оттенки.
  */
 function CategoryStrip({ onPick }: { onPick: (key: CategoryKey) => void }) {
   const t = useT();
@@ -323,15 +384,11 @@ function CategoryStrip({ onPick }: { onPick: (key: CategoryKey) => void }) {
             onPress={() => onPick(category.key)}
             accessibilityRole="button"
             accessibilityLabel={t(category.label)}
-            scaleTo={0.94}
-            style={styles.tile}
+            scaleTo={0.95}
+            style={[styles.chip, { backgroundColor: tints[category.tint].soft }]}
           >
-            <View style={[styles.tileCircle, { backgroundColor: tints[category.tint].soft }]}>
-              <Text style={styles.emoji} allowFontScaling={false} importantForAccessibility="no" accessibilityElementsHidden>
-                {category.emoji}
-              </Text>
-            </View>
-            <ThemedText variant="caption" style={styles.tileLabel} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            <Illustration name={`category-${category.key}`} size={30} />
+            <ThemedText variant="subhead" color={tints[category.tint].ink} style={styles.chipLabel} numberOfLines={1} maxFontSizeMultiplier={1.4}>
               {t(category.label)}
             </ThemedText>
           </PressableScale>
@@ -431,7 +488,6 @@ function NewsStrip() {
 
 const DAY = 24 * 60 * 60 * 1000;
 const CHAT_AVATAR = 52;
-const TILE = 64;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -446,7 +502,7 @@ const styles = StyleSheet.create({
   },
   note: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   // Только размер шрифта: lineHeight у однострочного поля на iOS сдвигает текст вверх.
-  input: { fontSize: typography.callout.fontSize, flex: 1, paddingVertical: spacing.sm },
+  input: { fontSize: typography.callout.fontSize, flex: 1, paddingVertical: spacing.sm, ...fontFor('400') },
   clear: { minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
   barcode: {
@@ -462,7 +518,6 @@ const styles = StyleSheet.create({
   },
   grow: { flex: 1 },
   results: { paddingTop: spacing.lg, paddingBottom: spacing.xxl * 2 },
-  empty: { paddingVertical: spacing.xl, paddingHorizontal: spacing.lg },
   avatar: {
     width: TOUCH_TARGET,
     height: TOUCH_TARGET,
@@ -490,20 +545,53 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
   },
   scanHint: { opacity: 0.9 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
-  quick: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  services: { gap: spacing.md, paddingHorizontal: spacing.lg },
+  bento: { flexDirection: 'row', gap: spacing.sm },
+  // Крупная плитка: значок сверху, заголовок прижат к низу — «вес» раздела виден по площади, а не по цвету.
+  careTile: {
+    flex: 1.15,
+    gap: spacing.md,
     padding: spacing.md,
-    minHeight: 64,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  quickIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { flex: 1, fontWeight: '600' },
+  careMain: { flex: 1, justifyContent: 'space-between', gap: spacing.lg, padding: spacing.xs },
+  // Вложенное скругление = внешнее − отступ: углы «таблетки» концентричны углам плитки.
+  careLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg - spacing.md,
+  },
+  careText: { gap: spacing.xs },
+  careTitle: { letterSpacing: -0.2 },
+  sideTiles: { flex: 1, gap: spacing.sm },
+  sideTile: {
+    flex: 1,
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    padding: spacing.md,
+    minHeight: 80,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sideIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  sideLabel: { ...fontFor('600') },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  link: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  linkLabel: { ...fontFor('600') },
   categories: { gap: spacing.md },
   chats: { marginHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   // Разделитель от текста, а не от края — как в списке чатов Telegram.
@@ -519,9 +607,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   categoriesTitle: { paddingHorizontal: spacing.lg },
-  strip: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  tile: { width: TILE + spacing.sm, alignItems: 'center', gap: spacing.xs },
-  tileCircle: { width: TILE, height: TILE, borderRadius: TILE / 2, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 30, lineHeight: 36 },
-  tileLabel: { textAlign: 'center', fontWeight: '600' },
+  strip: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    minHeight: TOUCH_TARGET,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
+    borderRadius: radius.pill,
+  },
+  chipLabel: { ...fontFor('600') },
 });

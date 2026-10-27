@@ -77,6 +77,10 @@ export const ru = {
   searchOffline: 'Нет сети — поиск по сохранённым продуктам',
 
   language: 'Язык интерфейса',
+  themeTitle: 'Оформление',
+  themeSystem: 'Как в системе',
+  themeLight: 'Светлое',
+  themeDark: 'Тёмное',
   myAllergens: 'Мои аллергии и непереносимости',
   myAllergensHint: 'Хранится только на этом телефоне. Совпадения подсвечиваются отдельно от общей оценки.',
   dictionary: 'База добавок',
@@ -573,6 +577,7 @@ export const ru = {
   homeScanTitle: 'Сканировать штрихкод',
   homeScanHint: 'Проверка состава, качества и безопасности',
   tileCare: 'Помощь при отравлении',
+  tileCareHint: 'Оценить состояние и записать, что случилось',
   tileIncidents: 'Мои обращения',
   tileRegistry: 'Реестр нарушений',
   tileAssistant: 'ИИ-помощник',

@@ -1,6 +1,6 @@
-import { Text, type TextProps } from 'react-native';
+import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { type TextVariant, typography, usePalette } from '@/theme';
+import { fontFor, roleOf, type TextVariant, typography, usePalette } from '@/theme';
 
 type Tone = 'default' | 'muted' | 'accent' | 'danger' | 'success';
 
@@ -28,10 +28,13 @@ export function ThemedText({
     danger: palette.danger,
     success: palette.success,
   };
+  // Экран задал свой вес (`fontWeight: '600'`) — берём файл этого начертания, а не «жирним» обычный.
+  const ownWeight = StyleSheet.flatten(style)?.fontWeight;
+  const weightFont = ownWeight && ownWeight !== 'normal' ? fontFor(ownWeight, roleOf(variant)) : null;
   return (
     <Text
       maxFontSizeMultiplier={maxScale}
-      style={[typeStyle, { color: color ?? tones[tone] }, variant === 'section' && SECTION_CASE, style]}
+      style={[typeStyle, { color: color ?? tones[tone] }, variant === 'section' && SECTION_CASE, style, weightFont]}
       {...props}
     />
   );

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
-import { mixColors, motion, radius, shadows, spacing, usePalette } from '@/theme';
+import { fontFor, mixColors, motion, radius, shadows, spacing, usePalette } from '@/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -67,6 +67,6 @@ const styles = StyleSheet.create({
   last: { borderTopRightRadius: radius.sm, borderBottomRightRadius: radius.sm },
   // Выбранная ступень выше соседей и скруглена со всех сторон — «таблетка» поверх шкалы.
   active: { height: 44, flex: 1.35, borderRadius: radius.sm, zIndex: 1 },
-  text: { fontWeight: '700' },
+  text: { ...fontFor('700') },
   dimText: { opacity: 0.55 },
 });

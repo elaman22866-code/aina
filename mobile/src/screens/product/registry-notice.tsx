@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
 import { findProducers, isDangerous, producerName, registryRecords } from '@/lib/registry';
@@ -44,7 +44,7 @@ export function RegistryNotice({ card }: { card: ProductCard }) {
         pressed && { opacity: 0.7 },
       ]}
     >
-      <Ionicons name="alert-circle-outline" size={22} color={palette.warning} />
+      <Icon name="alert-circle-outline" size={22} color={palette.warning} />
       <View style={styles.body}>
         <ThemedText variant="headline">{t('registryNoticeTitle')}</ThemedText>
         {found.map((f) => (

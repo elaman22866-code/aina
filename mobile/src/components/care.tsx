@@ -1,12 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
+import { Icon } from './icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
 import { EMERGENCY_NUMBERS } from '@/lib/care/triage';
-import { radius, shadows, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
+import { fontFor, radius, shadows, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
 
 /** Звонок на экстренный номер. Не открылся (планшет, веб) — говорим набрать вручную. */
 export async function callNumber(number: string, failText: string) {
@@ -35,7 +35,7 @@ export function EmergencyCallBar() {
           onPress={() => callNumber(number, t('careCallFailed', { number }))}
           style={[styles.callButton, shadows.card, { backgroundColor: palette.danger }]}
         >
-          <Ionicons name="call" size={18} color="#FFFFFF" />
+          <Icon name="call" size={18} color="#FFFFFF" />
           <ThemedText variant="headline" color="#FFFFFF">
             {label}
           </ThemedText>
@@ -53,7 +53,7 @@ export function EmergencySigns() {
   return (
     <View style={[styles.signs, { backgroundColor: palette.dangerSoft }]}>
       <View style={styles.signsTitle}>
-        <Ionicons name="alert-circle" size={22} color={palette.dangerInk} />
+        <Icon name="alert-circle" size={22} color={palette.dangerInk} />
         <ThemedText variant="headline" color={palette.dangerInk} style={styles.flex}>
           {t('careEmergencyTitle')}
         </ThemedText>
@@ -158,7 +158,7 @@ export function CheckRow({ done, label, hint }: { done: boolean; label: string; 
           { backgroundColor: done ? palette.accent : 'transparent', borderColor: done ? palette.accent : palette.border },
         ]}
       >
-        {done ? <Ionicons name="checkmark" size={16} color={palette.onAccent} /> : null}
+        {done ? <Icon name="checkmark" size={16} color={palette.onAccent} /> : null}
       </View>
       <View style={styles.flex}>
         <ThemedText variant="subhead">{label}</ThemedText>
@@ -170,7 +170,7 @@ export function CheckRow({ done, label, hint }: { done: boolean; label: string; 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bold: { fontWeight: '700' },
+  bold: { ...fontFor('700') },
   callBar: { flexDirection: 'row', gap: spacing.sm },
   callButton: {
     flex: 1,
@@ -194,6 +194,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     fontSize: typography.callout.fontSize,
     minHeight: TOUCH_TARGET,
+    ...fontFor('400'),
   },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
   yesNo: { flexDirection: 'row', gap: spacing.sm },

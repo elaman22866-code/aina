@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { HeroStat, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle, Segmented } from '@/components/ui';
@@ -21,9 +21,10 @@ import { latestPerProduct } from '@/lib/history';
 import { IS_EXPO_GO } from '@/lib/runtime';
 import { refreshDictionary } from '@/lib/sync';
 import { getVisionKey, setVisionKey } from '@/lib/vision';
-import { radius, spacing, usePalette } from '@/theme';
+import { fontFor, radius, spacing, usePalette, setThemePreference, type ThemePreference, useThemePreference } from '@/theme';
 
 export function ProfileScreen() {
+  const themePreference = useThemePreference();
   const t = useT();
   const palette = usePalette();
   const { profile, setLang, toggleAllergen, toggleDiet, toggleAvoid, addMember } = useProfile();
@@ -123,7 +124,7 @@ export function ProfileScreen() {
                   {initial}
                 </ThemedText>
               ) : (
-                <Ionicons name="person" size={28} color={palette.accentInk} />
+                <Icon name="person" size={28} color={palette.accentInk} />
               )}
             </View>
             <View style={styles.whoText}>
@@ -191,6 +192,22 @@ export function ProfileScreen() {
         </Card>
 
         <Card>
+          <SectionTitle icon="contrast-outline" tint="violet">
+            {t('themeTitle')}
+          </SectionTitle>
+          <Segmented<ThemePreference>
+            tone="surface"
+            value={themePreference}
+            onChange={setThemePreference}
+            options={[
+              { value: 'system', label: t('themeSystem') },
+              { value: 'light', label: t('themeLight') },
+              { value: 'dark', label: t('themeDark') },
+            ]}
+          />
+        </Card>
+
+        <Card>
           <SectionTitle icon="medkit-outline" tint="pink">
             {t('myAllergens')}
           </SectionTitle>
@@ -249,14 +266,14 @@ export function ProfileScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.memberRow, { borderBottomColor: palette.border }, pressed && { opacity: 0.6 }]}
               >
-                <Ionicons name={active ? 'checkmark-circle' : 'person-circle-outline'} size={26} color={active ? palette.accent : palette.muted} />
+                <Icon name={active ? 'checkmark-circle' : 'person-circle-outline'} size={26} color={active ? palette.accent : palette.muted} />
                 <View style={styles.memberText}>
                   <Text style={[styles.switchLabel, { color: palette.text }]}>{member.name}</Text>
                   <Text style={{ color: palette.muted }}>
                     {active ? t('familyActive') : t('familyMarks', { count: marks })}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+                <Icon name="chevron-forward" size={18} color={palette.muted} />
               </Pressable>
             );
           })}
@@ -321,7 +338,7 @@ export function ProfileScreen() {
           </SectionTitle>
           <Button title={t('alertsTitle')} variant="secondary" icon="notifications-outline" onPress={() => router.push('/alerts')} />
           <View style={[styles.serviceRow, { borderTopColor: palette.border }]}>
-            <Ionicons name="storefront-outline" size={22} color={palette.muted} />
+            <Icon name="storefront-outline" size={22} color={palette.muted} />
             <View style={styles.memberText}>
               <Text style={[styles.switchLabel, { color: palette.text }]}>{t('kaspiTitle')}</Text>
               <Text style={{ color: palette.muted }}>
@@ -397,8 +414,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  switchLabel: { fontSize: 16, flexShrink: 1, paddingRight: spacing.md },
-  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16 },
+  switchLabel: { fontSize: 16, flexShrink: 1, paddingRight: spacing.md, ...fontFor('400') },
+  input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16, ...fontFor('400') },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,16 +1,19 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 
-import { type Palette, radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
+import { fontFor, type Palette, radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
+import { Icon, type IconName } from './icon';
+import { Illustration, type IllustrationName } from './illustration';
+import { LeafLoader } from './leaf-loader';
+import { useSlidingIndicator } from './tabs';
 import { HeroGradient } from './gradient';
 import { PressableScale } from './pressable-scale';
 import { ThemedText } from './themed-text';
 
-export type IconName = ComponentProps<typeof Ionicons>['name'];
+export type { IconName };
 
 /**
  * `primary` — главное действие экрана, сочный зелёный. `secondary` — второе действие: мягкая зелёная
@@ -80,10 +83,10 @@ export function Button({
         <ActivityIndicator color={look.color} />
       ) : (
         <>
-          {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={look.color} /> : null}
+          {icon ? <Icon name={icon} size={small ? 16 : 20} color={look.color} /> : null}
           <Text
             maxFontSizeMultiplier={1.6}
-            style={[small ? typography.subhead : typography.headline, { color: look.color, fontWeight: '700' }]}
+            style={[small ? typography.subhead : typography.headline, { color: look.color }, fontFor('700')]}
           >
             {title}
           </Text>
@@ -112,7 +115,7 @@ export function IconBadge({ icon, tint, size = 30 }: { icon: IconName; tint: Tin
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Ionicons name={icon} size={Math.round(size * 0.55)} color={tints[tint].ink} />
+      <Icon name={icon} size={Math.round(size * 0.55)} color={tints[tint].ink} />
     </View>
   );
 }
@@ -181,19 +184,22 @@ function FloatingIcon({ icon }: { icon: IconName }) {
       importantForAccessibility="no-hide-descendants"
     >
       <HeroGradient circles={false} />
-      <Ionicons name={icon} size={32} color={palette.accentInk} />
+      <Icon name={icon} size={32} color={palette.accentInk} />
     </Animated.View>
   );
 }
 
 export function CenteredState({
   icon,
+  illustration,
   title,
   text,
   children,
   fill = true,
 }: {
   icon?: IconName;
+  /** 3D-иллюстрация вместо значка: «дышит» и откликается на касание (см. Illustration). */
+  illustration?: IllustrationName;
   title?: string;
   text?: string;
   children?: ReactNode;
@@ -203,7 +209,7 @@ export function CenteredState({
   const palette = usePalette();
   return (
     <View style={[styles.centered, fill ? [styles.fill, { backgroundColor: palette.background }] : styles.inline]}>
-      {icon ? <FloatingIcon icon={icon} /> : null}
+      {illustration ? <Illustration name={illustration} size={fill ? 168 : 132} breathe /> : icon ? <FloatingIcon icon={icon} /> : null}
       {title || text ? (
         <View style={styles.centeredText}>
           {title ? (
@@ -226,29 +232,30 @@ export function CenteredState({
 /** Пусто — но не пугающе: значок, объяснение почему пусто и что можно сделать. */
 export function EmptyState({
   icon = 'file-tray-outline',
+  illustration,
   title,
   text,
   action,
   fill,
 }: {
   icon?: IconName;
+  illustration?: IllustrationName;
   title: string;
   text?: string;
   action?: { title: string; onPress: () => void };
   fill?: boolean;
 }) {
   return (
-    <CenteredState icon={icon} title={title} text={text} fill={fill}>
+    <CenteredState icon={icon} illustration={illustration} title={title} text={text} fill={fill}>
       {action ? <Button title={action.title} variant="secondary" size="sm" onPress={action.onPress} /> : null}
     </CenteredState>
   );
 }
 
 export function Loading({ label }: { label?: string }) {
-  const palette = usePalette();
   return (
     <CenteredState>
-      <ActivityIndicator size="large" color={palette.accent} />
+      <LeafLoader />
       {label ? (
         <ThemedText variant="subhead" tone="muted">
           {label}
@@ -276,21 +283,23 @@ export function Segmented<T extends string>({
 }) {
   const palette = usePalette();
   const surface = tone === 'surface';
+  // Подложка выбранного переезжает пружиной, а не прыгает (см. useSlidingIndicator).
+  const { indicator, measure } = useSlidingIndicator(value);
   return (
     <View style={[styles.segmented, surface && { backgroundColor: palette.surfaceAlt }]} accessibilityRole="tablist">
+      <Animated.View
+        style={[styles.segmentIndicator, surface ? { backgroundColor: palette.accent } : styles.segmentActive, indicator]}
+      />
       {options.map((option) => {
         const active = option.value === value;
         return (
           <Pressable
             key={option.value}
+            onLayout={measure(option.value)}
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[
-              styles.segment,
-              surface && styles.segmentSurface,
-              active && (surface ? { backgroundColor: palette.accent } : styles.segmentActive),
-            ]}
+            style={[styles.segment, surface && styles.segmentSurface]}
           >
             <Text
               maxFontSizeMultiplier={1.6}
@@ -326,7 +335,7 @@ const styles = StyleSheet.create({
   badge: { alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   sectionAction: { minHeight: 32, justifyContent: 'center' },
-  bold: { fontWeight: '700' },
+  bold: { ...fontFor('700') },
   flex: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   fill: { flex: 1 },
@@ -346,8 +355,10 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: radius.pill, padding: 4 },
   segment: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radius.pill },
   segmentActive: { backgroundColor: '#FFFFFF' },
+  // Подложка отсчитывается от левого края дорожки: x пункта уже включает внутренний отступ 4.
+  segmentIndicator: { position: 'absolute', top: 4, bottom: 4, left: 0, borderRadius: radius.pill },
   // Внутри карточки варианты делят дорожку поровну.
   segmentSurface: { flex: 1, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
-  segmentText: { ...typography.subhead, color: '#FFFFFF', fontWeight: '600' },
+  segmentText: { ...typography.subhead, color: '#FFFFFF', ...fontFor('600') },
   segmentTextActive: { color: '#13201B' },
 });

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { fontFor } from '@/theme';
 
 import { Chips } from '@/components/chips';
 import { Button, SectionTitle } from '@/components/ui';
@@ -23,7 +24,7 @@ export function OnboardingScreen() {
   }
 
   return (
-    <AuthScreen title={t('onboardingTitle')} hint={t('onboardingHint')}>
+    <AuthScreen title={t('onboardingTitle')} hint={t('onboardingHint')} art="onboarding">
       <Field label={t('yourName')} value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" />
 
       <SectionTitle>{t('myAllergens')}</SectionTitle>
@@ -50,5 +51,5 @@ export function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   skip: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  skipText: { fontSize: 15, opacity: 0.7 },
+  skipText: { fontSize: 15, opacity: 0.7, ...fontFor('400') },
 });

@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
+import { Icon } from '@/components/icon';
 import { RiskDot, ScorePill } from '@/components/score-badge';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
@@ -34,7 +34,7 @@ function AssistantAvatar() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Ionicons name="sparkles" size={15} color={palette.onAccent} />
+      <Icon name="sparkles" size={15} color={palette.onAccent} />
     </View>
   );
 }
@@ -84,12 +84,10 @@ export function ChatMessage({ item }: { item: ChatItem }) {
           </View>
         ) : null}
         <View style={styles.footer}>
-          <Ionicons
+          <Icon
             name={item.mode === 'ai' ? 'sparkles-outline' : 'phone-portrait-outline'}
             size={14}
             color={palette.muted}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
           />
           <ThemedText variant="caption" tone="muted" style={styles.footerText}>
             {note ?? t(item.mode === 'ai' ? 'asstModeAi' : 'asstModeLocal')}
@@ -129,7 +127,7 @@ function ProductRow({ product }: { product: ProductBrief }) {
         ) : null}
       </View>
       {product.score != null ? <ScorePill score={product.score} risk={product.risk} /> : null}
-      <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+      <Icon name="chevron-forward" size={18} color={palette.muted} />
     </Pressable>
   );
 }
