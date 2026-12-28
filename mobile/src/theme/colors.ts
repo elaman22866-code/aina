@@ -36,6 +36,8 @@ const light = {
   onAccent: '#FFFFFF',
   /** Кнопки «опасно» и «вызвать 103»: белый текст на нём — 4,8 : 1 (макетный #EF4444 дал бы 3,8) */
   danger: '#D32F2F',
+  /** Фон экстренных кнопок «Вызвать 103 / 112» под белый текст — один в обеих темах: тёмный `danger` светлый */
+  emergency: '#D32F2F',
   dangerSoft: '#FDECEC',
   dangerInk: '#B42318',
   warning: '#8A4B00',
@@ -73,6 +75,7 @@ const dark: typeof light = {
   accentInk: '#6FDDB2',
   onAccent: '#06241A',
   danger: '#F07167',
+  emergency: '#D32F2F',
   dangerSoft: '#3B1A18',
   dangerInk: '#FF8A80',
   warning: '#E8B14C',

@@ -231,7 +231,7 @@ function ScanCard() {
   );
 }
 
-type Shortcut = { key: string; icon: IconName; tint: Tint; label: string; onPress: () => void; art?: IllustrationName };
+type Shortcut = { key: string; icon: IconName; tint: Tint; label: string; hint?: string; onPress: () => void; art?: IllustrationName };
 
 /**
  * Быстрые разделы — не шесть одинаковых плиток, а по важности: размер плитки = вес раздела.
@@ -246,13 +246,14 @@ function QuickTiles() {
   const palette = usePalette();
   const tints = useTints();
   const side: Shortcut[] = [
-    { key: 'halal', icon: 'ribbon-outline', tint: 'teal', art: 'halal', label: t('tileHalal'), onPress: () => router.push('/halal') },
+    { key: 'halal', icon: 'ribbon-outline', tint: 'teal', art: 'halal', label: t('tileHalal'), hint: t('tileHalalHint'), onPress: () => router.push('/halal') },
     {
       key: 'registry',
       icon: 'shield-checkmark-outline',
       tint: 'violet',
       art: 'registry',
       label: t('tileRegistry'),
+      hint: t('tileRegistryHint'),
       onPress: () => router.navigate('/registry'),
     },
   ];
@@ -301,7 +302,7 @@ function QuickTiles() {
             <PressableScale
               key={tile.key}
               accessibilityRole="button"
-              accessibilityLabel={tile.label}
+              accessibilityLabel={tile.hint ? `${tile.label}. ${tile.hint}` : tile.label}
               onPress={tile.onPress}
               lift
               style={[styles.sideTile, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
@@ -313,9 +314,16 @@ function QuickTiles() {
                   <Icon name={tile.icon} size={20} color={tints[tile.tint].ink} />
                 </View>
               )}
-              <ThemedText variant="subhead" style={styles.sideLabel} numberOfLines={2}>
-                {tile.label}
-              </ThemedText>
+              <View>
+                <ThemedText variant="subhead" style={styles.sideLabel} numberOfLines={2}>
+                  {tile.label}
+                </ThemedText>
+                {tile.hint ? (
+                  <ThemedText variant="caption" tone="muted" numberOfLines={2}>
+                    {tile.hint}
+                  </ThemedText>
+                ) : null}
+              </View>
             </PressableScale>
           ))}
         </View>

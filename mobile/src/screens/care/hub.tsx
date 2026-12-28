@@ -5,6 +5,7 @@ import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-nat
 import { Icon } from '@/components/icon';
 import { EmergencySigns } from '@/components/care';
 import { PressableScale } from '@/components/pressable-scale';
+import { SectionHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { type IconName, SectionTitle } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
@@ -45,72 +46,64 @@ export function CareHubScreen({ scrollToIncidents }: { scrollToIncidents?: boole
   };
 
   return (
-    <ScrollView
-      ref={setScroller}
-      style={{ backgroundColor: palette.background }}
-      contentContainerStyle={styles.content}
-      onContentSizeChange={() => {
-        if (scrollToIncidents && incidentsY > 0) scroller?.scrollTo({ y: incidentsY, animated: false });
-      }}
-    >
-      <View style={[styles.hero, { backgroundColor: palette.accentSoft }]}>
-        <View style={[styles.heroIcon, { backgroundColor: palette.surface }]}>
-          <Icon name="medkit" size={28} color={palette.accent} />
+    <View style={[styles.screen, { backgroundColor: palette.background }]}>
+      <SectionHero title={t('careTitle')} subtitle={t('careHeroTitle')} art="care" tone="beige" />
+      <ScrollView
+        ref={setScroller}
+        contentContainerStyle={styles.content}
+        onContentSizeChange={() => {
+          if (scrollToIncidents && incidentsY > 0) scroller?.scrollTo({ y: incidentsY, animated: false });
+        }}
+      >
+        <ThemedText variant="subhead" tone="muted">
+          {t('careHeroText')}
+        </ThemedText>
+
+        <ActionCard icon="pulse" title={t('careCheck')} hint={t('careCheckHint')} onPress={() => router.push('/care/check')} />
+        <ActionCard icon="document-text" title={t('careNewIncident')} hint={t('careNewIncidentHint')} onPress={startNew} />
+
+        <EmergencySigns />
+
+        <View onLayout={(event) => setIncidentsY(event.nativeEvent.layout.y)} style={styles.section}>
+          <SectionTitle icon="folder-open-outline" tint="blue">
+            {t('careIncidents')}
+          </SectionTitle>
+          {incidents && incidents.length === 0 ? (
+            <ThemedText variant="subhead" tone="muted">
+              {t('careIncidentsEmpty')}
+            </ThemedText>
+          ) : null}
+          {(incidents ?? []).map((incident) => {
+            const progress = evidenceProgress(incident);
+            return (
+              <PressableScale
+                key={incident.id}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/care/plan/[id]', params: { id: incident.id } })}
+                style={[styles.incident, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+              >
+                <View style={[styles.incidentIcon, { backgroundColor: palette.beige }]}>
+                  <Icon name="document-text-outline" size={22} color={palette.attentionInk} />
+                </View>
+                <View style={styles.flex}>
+                  <ThemedText variant="headline" numberOfLines={1}>
+                    {incidentTitle(incident, t('careUntitled'))}
+                  </ThemedText>
+                  <ThemedText variant="footnote" tone="muted">
+                    {formatDay(new Date(incident.updatedAt), profile.lang)} · {t('careEvidenceCount', progress)}
+                  </ThemedText>
+                </View>
+                <Icon name="chevron-forward" size={18} color={palette.muted} />
+              </PressableScale>
+            );
+          })}
         </View>
-        <View style={styles.flex}>
-          <ThemedText variant="title3" color={palette.accentInk}>
-            {t('careHeroTitle')}
-          </ThemedText>
-          <ThemedText variant="subhead" color={palette.accentInk}>
-            {t('careHeroText')}
-          </ThemedText>
-        </View>
-      </View>
 
-      <ActionCard icon="pulse" title={t('careCheck')} hint={t('careCheckHint')} onPress={() => router.push('/care/check')} />
-      <ActionCard icon="document-text" title={t('careNewIncident')} hint={t('careNewIncidentHint')} onPress={startNew} />
-
-      <EmergencySigns />
-
-      <View onLayout={(event) => setIncidentsY(event.nativeEvent.layout.y)} style={styles.section}>
-        <SectionTitle icon="folder-open-outline" tint="blue">
-          {t('careIncidents')}
-        </SectionTitle>
-        {incidents && incidents.length === 0 ? (
-          <ThemedText variant="subhead" tone="muted">
-            {t('careIncidentsEmpty')}
-          </ThemedText>
-        ) : null}
-        {(incidents ?? []).map((incident) => {
-          const progress = evidenceProgress(incident);
-          return (
-            <PressableScale
-              key={incident.id}
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/care/plan/[id]', params: { id: incident.id } })}
-              style={[styles.incident, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            >
-              <View style={[styles.incidentIcon, { backgroundColor: palette.beige }]}>
-                <Icon name="document-text-outline" size={22} color={palette.attentionInk} />
-              </View>
-              <View style={styles.flex}>
-                <ThemedText variant="headline" numberOfLines={1}>
-                  {incidentTitle(incident, t('careUntitled'))}
-                </ThemedText>
-                <ThemedText variant="footnote" tone="muted">
-                  {formatDay(new Date(incident.updatedAt), profile.lang)} · {t('careEvidenceCount', progress)}
-                </ThemedText>
-              </View>
-              <Icon name="chevron-forward" size={18} color={palette.muted} />
-            </PressableScale>
-          );
-        })}
-      </View>
-
-      <ThemedText variant="footnote" tone="muted" style={styles.center}>
-        {t('careDisclaimer')}
-      </ThemedText>
-    </ScrollView>
+        <ThemedText variant="footnote" tone="muted" style={styles.center}>
+          {t('careDisclaimer')}
+        </ThemedText>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -138,11 +131,10 @@ function ActionCard({ icon, title, hint, onPress }: { icon: IconName; title: str
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
   flex: { flex: 1 },
   center: { textAlign: 'center', paddingHorizontal: spacing.md },
-  hero: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', padding: spacing.lg, borderRadius: radius.lg },
-  heroIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   action: {
     flexDirection: 'row',
     alignItems: 'center',

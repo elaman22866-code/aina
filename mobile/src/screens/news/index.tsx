@@ -42,7 +42,13 @@ export function NewsScreen() {
 
   const all = useMemo(() => feed?.items ?? [], [feed]);
   const rows = useMemo(() => chatRows(pick(all, filter)), [all, filter]);
-  const tabs: Filter[] = ['all', ...(all.some((item) => item.post) ? (['expert'] as const) : []), ...TOPICS];
+  // Рубрики без новостей не показываем: «Цены 0» — пустой ход. Выбранная остаётся, даже если лента
+  // обновилась и опустошила её: вкладка не должна исчезать из-под пальца.
+  const tabs: Filter[] = [
+    'all',
+    ...(all.some((item) => item.post) ? (['expert'] as const) : []),
+    ...TOPICS.filter((topic) => topic === filter || all.some((item) => item.topic === topic)),
+  ];
 
   // Ленту открыли — всё прочитано: на «Главной» обнуляется счётчик. Отмечаем и при уходе — новости,
   // пришедшие, пока экран был открыт, тоже прочитаны.

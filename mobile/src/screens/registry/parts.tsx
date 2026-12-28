@@ -125,17 +125,23 @@ export function DashButton({
   );
 }
 
-/** Переключатель из нескольких кнопок. `onHero` — для шапки: полупрозрачный, выбранное золотое. */
+/**
+ * Переключатель из нескольких кнопок. `onHero` — для шапки: полупрозрачный, выбранное золотое.
+ * `stretch` — во всю ширину, кнопки поровну, длинная подпись переносится на вторую строку,
+ * а не раздвигает экран за край телефона.
+ */
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
   onHero,
+  stretch,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   onHero?: boolean;
+  stretch?: boolean;
 }) {
   const { colors } = useDash();
   return (
@@ -143,6 +149,7 @@ export function Segmented<T extends string>({
       accessibilityRole="tablist"
       style={[
         styles.segmented,
+        stretch && styles.segmentedStretch,
         onHero
           ? { backgroundColor: REGISTRY_HERO.segment, borderColor: REGISTRY_HERO.segmentBorder }
           : { backgroundColor: colors.surface, borderColor: colors.lineStrong },
@@ -164,9 +171,14 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.segment, { backgroundColor: background }]}
+            style={[styles.segment, stretch && styles.segmentStretch, { backgroundColor: background }]}
           >
-            <ThemedText variant="footnote" color={color} style={active && styles.semibold} numberOfLines={1}>
+            <ThemedText
+              variant="footnote"
+              color={color}
+              style={[active && styles.semibold, stretch && styles.center]}
+              numberOfLines={stretch ? 2 : 1}
+            >
               {option.label}
             </ThemedText>
           </Pressable>
@@ -409,6 +421,8 @@ const styles = StyleSheet.create({
   },
   segmented: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   segment: { minHeight: 36, justifyContent: 'center', paddingHorizontal: spacing.md },
+  segmentedStretch: { alignSelf: 'stretch' },
+  segmentStretch: { flex: 1, alignItems: 'center', paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
   badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: 4 },
   badgeDot: { width: 8, height: 8, borderRadius: 4 },
   delta: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, borderRadius: 4 },

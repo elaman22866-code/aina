@@ -1,11 +1,14 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, shadows, spacing, usePalette } from '@/theme';
+import { useT } from '@/i18n';
+import { radius, shadows, spacing, usePalette, useTints } from '@/theme';
 
 import { Icon } from './icon';
 import { HeroGradient } from './gradient';
+import { Illustration, type IllustrationName } from './illustration';
 import { PressableScale } from './pressable-scale';
 import { ThemedText } from './themed-text';
 import type { IconName } from './ui';
@@ -22,21 +25,28 @@ export function ScreenHero({
   title,
   subtitle,
   heading,
+  left,
   right,
+  from,
   children,
 }: {
   title?: string;
   subtitle?: string;
   /** Своя «голова» вместо заголовка — логотип AINA на «Главной». */
   heading?: ReactNode;
+  /** Слева от заголовка — кнопка «назад» у разделов. */
+  left?: ReactNode;
   right?: ReactNode;
+  /** Начало градиента вместо мятного — оттенок раздела. */
+  from?: string;
   children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.hero, { paddingTop: insets.top + spacing.md }]}>
-      <HeroGradient />
+      <HeroGradient from={from} />
       <View style={styles.row}>
+        {left}
         <View style={styles.titles}>
           {heading ?? (
             <ThemedText variant="title1" accessibilityRole="header" numberOfLines={2}>
@@ -53,6 +63,51 @@ export function ScreenHero({
       </View>
       {children}
     </View>
+  );
+}
+
+/**
+ * Шапка раздела, который открывается поверх вкладок (Care, HALAL, Alert): та же пастель, что у вкладок,
+ * с кнопкой «назад» и рисунком раздела. Системной шапки у такого экрана нет (`headerShown: false`).
+ * Стоит над прокруткой, поэтому короткая: пояснение раздела — первым абзацем в самой прокрутке.
+ * Оттенок начала градиента свой: Care — бежевый, как его плитка на «Главной», Alert — голубой.
+ */
+export function SectionHero({
+  title,
+  subtitle,
+  art,
+  icon,
+  tone = 'mint',
+}: {
+  title: string;
+  subtitle: string;
+  art?: IllustrationName;
+  /** Значок, если рисунка раздела нет */
+  icon?: IconName;
+  tone?: 'mint' | 'beige' | 'blue';
+}) {
+  const t = useT();
+  const palette = usePalette();
+  const tints = useTints();
+  const from = tone === 'beige' ? palette.beige : tone === 'blue' ? tints.blue.soft : undefined;
+  // Раздел открыли по ссылке — возвращаться некуда, ведём на «Главную».
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/search'));
+  return (
+    <ScreenHero
+      title={title}
+      subtitle={subtitle}
+      from={from}
+      left={<HeroIconButton icon="chevron-back" label={t('back')} onPress={back} />}
+      right={
+        art ? (
+          <Illustration name={art} size={56} />
+        ) : icon ? (
+          <View style={[styles.sectionIcon, { backgroundColor: palette.glass }]}>
+            <Icon name={icon} size={26} color={palette.accentInk} />
+          </View>
+        ) : null
+      }
+    />
   );
 }
 
@@ -118,5 +173,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   titles: { flex: 1, gap: spacing.xs },
+  sectionIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   iconButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

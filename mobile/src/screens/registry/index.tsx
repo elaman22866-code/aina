@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type LayoutChangeEvent, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -51,7 +51,7 @@ type PickerConfig = { title: string; value: string | number | null; options: Pic
  * `producer` приходит с карточки товара («Открыть реестр»): экран открывается с записями
  * этого производителя. Вкладка пересоздаёт экран при каждом таком переходе (см. app/(tabs)/registry.tsx).
  */
-export function RegistryScreen({ producer }: { producer?: number | null }) {
+export function RegistryScreen({ producer, header }: { producer?: number | null; header?: ReactNode }) {
   const { t, lang, colors } = useDash();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -265,6 +265,7 @@ export function RegistryScreen({ producer }: { producer?: number | null }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}
       >
+        {header}
         <Hero
           filters={filters}
           onYear={setYear}

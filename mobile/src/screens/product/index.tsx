@@ -281,6 +281,14 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             </ThemedText>
           </View>
 
+          {/* Ответ — сразу под названием: ради него товар и сканировали. Магазины, полка и КБЖУ — ниже;
+              «Где купить» уехал в конец карточки, к «О продукте». */}
+          <ForWhom />
+
+          {fit ? <FitBanner fit={fit} coverage={card!.classification.coverage} /> : null}
+
+          <RegistryNotice card={card!} />
+
           {/* Халал больше не плашкой «Халал»: статус с источником — в блоке «О продукте» (lib/halal.ts). */}
           {card!.facts?.onKzShelf ? (
             <View style={styles.pills}>
@@ -288,15 +296,7 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
             </View>
           ) : null}
 
-          {card!.facts ? <WhereToBuy barcode={card!.barcode} /> : null}
-
           <MacroTiles nutriments={card!.facts?.nutriments} />
-
-          <ForWhom />
-
-          {fit ? <FitBanner fit={fit} coverage={card!.classification.coverage} /> : null}
-
-          <RegistryNotice card={card!} />
 
           <TabBar<Tab>
             value={tab}
@@ -318,6 +318,8 @@ export function ProductScreen({ barcode, id, scannedAt }: { barcode?: string; id
           </View>
 
           <AboutProduct card={card!} sourceLabel={sourceLabel} />
+
+          {card!.facts ? <WhereToBuy barcode={card!.barcode} /> : null}
 
           <Alternatives card={card!} />
 
@@ -537,7 +539,8 @@ function FavoriteButton({ saved, label, onToggle }: { saved: boolean; label: str
   );
 }
 
-const PLATE = 196;
+/** Блюдо с фото — около пятой части экрана: вердикт под названием должен быть виден без прокрутки. */
+const PLATE = 156;
 /** Сцена: сверху место под кнопки, снизу — под наплыв листа. Без системной полосы, она у всех своя. */
 const STAGE_TOP = TOUCH_TARGET + spacing.md;
 const STAGE_BOTTOM = spacing.xxl + spacing.md;

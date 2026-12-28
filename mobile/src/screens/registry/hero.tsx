@@ -198,7 +198,7 @@ export const Hero = memo(function Hero({
  * Фон шапки как в исходном дашборде: диагональный градиент, свечение в правом верхнем углу
  * и золотой круг. Слой сам меряет себя: шапка растёт, когда появляются «таблетки» фильтров.
  */
-function HeroBackground() {
+export function HeroBackground() {
   const { colors } = useDash();
   const id = useSvgId('hero');
   const [{ width, height }, onLayout] = useFillSize();

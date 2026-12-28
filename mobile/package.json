@@ -11,7 +11,8 @@
     "lint": "expo lint",
     "test": "jest",
     "test:functions": "node --test \"../supabase/functions/**/*.test.ts\"",
-    "catalog": "uv run --no-project python ../../kz-food-db/export_mobile_catalog.py"
+    "catalog": "uv run --no-project python ../../kz-food-db/export_mobile_catalog.py",
+    "rasff": "node scripts/build-rasff.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/geologica": "^0.4.2",

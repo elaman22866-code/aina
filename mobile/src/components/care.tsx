@@ -33,7 +33,7 @@ export function EmergencyCallBar() {
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={() => callNumber(number, t('careCallFailed', { number }))}
-          style={[styles.callButton, shadows.card, { backgroundColor: palette.danger }]}
+          style={[styles.callButton, shadows.card, { backgroundColor: palette.emergency }]}
         >
           <Icon name="call" size={18} color="#FFFFFF" />
           <ThemedText variant="headline" color="#FFFFFF">

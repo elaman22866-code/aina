@@ -143,13 +143,10 @@ function RootStack() {
       <Stack.Screen name="compose" options={{ title: t('composeTitle'), presentation: 'modal' }} />
       <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
       <Stack.Screen name="member/[id]" options={{ title: t('familyTitle') }} />
-      <Stack.Screen name="halal" options={{ title: t('halalTitle') }} />
-      <Stack.Screen name="alerts" options={{ title: t('alertsTitle') }} />
-      {/* Шапка Care — бежевая, как плитка «Помощь при отравлении» на главной: раздел начинается её цветом. */}
-      <Stack.Screen
-        name="care/index"
-        options={{ title: t('careTitle'), headerStyle: { backgroundColor: palette.beige }, headerShadowVisible: false }}
-      />
+      {/* Разделы со своей пастельной шапкой (SectionHero) — одинаковой у всех трёх. */}
+      <Stack.Screen name="halal" options={{ title: t('halalTitle'), headerShown: false }} />
+      <Stack.Screen name="alerts" options={{ title: t('alertsTitle'), headerShown: false }} />
+      <Stack.Screen name="care/index" options={{ title: t('careTitle'), headerShown: false }} />
       <Stack.Screen name="care/check" options={{ title: t('careCheckTitle') }} />
       <Stack.Screen name="care/incident/[id]" options={{ title: t('careIncidentTitle') }} />
       <Stack.Screen name="care/plan/[id]" options={{ title: t('carePlanTitle') }} />

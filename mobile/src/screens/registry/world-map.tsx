@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from 'react';
-import { type GestureResponderEvent, type HostInstance, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type GestureResponderEvent, type HostInstance, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
@@ -17,8 +17,11 @@ import {
 import { countryAt, WORLD_MAP } from '@/lib/world-map';
 import { mixColors, radius, spacing, TOUCH_TARGET } from '@/theme';
 
-import { dashStyles, Num, Panel } from './parts';
+import { DashButton, dashStyles, Num, Panel } from './parts';
 import { useDash } from './use-dash';
+
+/** Сколько стран показывать до кнопки «Показать все страны». */
+const TOP_COUNTRIES = 7;
 
 /** Название страны без записей — на языке интерфейса, если движок умеет, иначе из карты (по-английски). */
 function countryTitle(iso: string, fallback: string, lang: Lang): string {
@@ -52,6 +55,7 @@ export const MapPanel = memo(function MapPanel({
 }) {
   const { t, tc, fmt, lang, colors } = useDash();
   const [width, setWidth] = useState(0);
+  const [allCountries, setAllCountries] = useState(false);
 
   const counts = useMemo(() => countryCounts(rows), [rows]);
   const byIso = useMemo(() => {
@@ -78,6 +82,10 @@ export const MapPanel = memo(function MapPanel({
     const name = WORLD_MAP.countries.find(([code]) => code === iso)?.[1] ?? iso;
     onMessage(t('registryMapNoData', { name: countryTitle(iso, name, lang) }));
   };
+
+  // Своей прокрутки у списка нет: внутри прокрутки экрана палец в ней застревал. Выбранная страна видна
+  // всегда, даже если в первые семь не входит.
+  const listed = allCountries ? counts : counts.filter(([id], i) => i < TOP_COUNTRIES || id === selected);
 
   // Нажатие ловит вся карта; страну под пальцем находим по координатам (см. countryAt).
   const mapRef = useRef<HostInstance>(null);
@@ -178,34 +186,38 @@ export const MapPanel = memo(function MapPanel({
         <ThemedText variant="caption" color={colors.muted} style={dashStyles.upper}>
           {t('registryMapList')}
         </ThemedText>
-        <ScrollView style={styles.list} nestedScrollEnabled>
-          {counts.map(([id, n]) => {
-            const active = id === selected;
-            return (
-              <Pressable
-                key={id}
-                onPress={() => onToggle(id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={({ pressed }) => [
-                  styles.country,
-                  active && { backgroundColor: colors.accentSoft },
-                  pressed && { backgroundColor: colors.surfaceAlt },
-                ]}
+        {listed.map(([id, n]) => {
+          const active = id === selected;
+          return (
+            <Pressable
+              key={id}
+              onPress={() => onToggle(id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={({ pressed }) => [
+                styles.country,
+                active && { backgroundColor: colors.accentSoft },
+                pressed && { backgroundColor: colors.surfaceAlt },
+              ]}
+            >
+              <ThemedText
+                variant="footnote"
+                color={active ? colors.accentInk : colors.text}
+                style={[dashStyles.flex, active && dashStyles.semibold]}
+                numberOfLines={1}
               >
-                <ThemedText
-                  variant="footnote"
-                  color={active ? colors.accentInk : colors.text}
-                  style={[dashStyles.flex, active && dashStyles.semibold]}
-                  numberOfLines={1}
-                >
-                  {label('countries', id, lang)}
-                </ThemedText>
-                <Num color={active ? colors.accentInk : undefined}>{fmt(n)}</Num>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                {label('countries', id, lang)}
+              </ThemedText>
+              <Num color={active ? colors.accentInk : undefined}>{fmt(n)}</Num>
+            </Pressable>
+          );
+        })}
+        {counts.length > TOP_COUNTRIES ? (
+          <DashButton
+            title={allCountries ? t('registryCountriesLess') : t('registryCountriesAll', { count: counts.length })}
+            onPress={() => setAllCountries((v) => !v)}
+          />
+        ) : null}
       </View>
     </Panel>
   );

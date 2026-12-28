@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Chips } from '@/components/chips';
 import { Icon } from '@/components/icon';
 import { HeroStat, ScreenHero } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
@@ -212,28 +213,16 @@ export function ProfileScreen() {
             {t('myAllergens')}
           </SectionTitle>
           <Text style={{ color: palette.muted }}>{t('myAllergensHint')}</Text>
-          {ALLERGEN_CODES.map((code) => (
-            <SwitchRow
-              key={code}
-              label={t(`allergen_${code}`)}
-              value={profile.allergens.includes(code)}
-              onToggle={() => toggleAllergen(code)}
-            />
-          ))}
+          {/* «Таблетки», как при регистрации и у членов семьи: все отметки на одном экране, без длинного
+              списка переключателей, у которых выключенная дорожка почти сливалась с карточкой. */}
+          <Chips codes={ALLERGEN_CODES} selected={profile.allergens} label={(code) => t(`allergen_${code}`)} onToggle={toggleAllergen} />
         </Card>
 
         <Card>
           <SectionTitle icon="restaurant-outline" tint="teal">
             {t('diets')}
           </SectionTitle>
-          {DIET_CODES.map((code) => (
-            <SwitchRow
-              key={code}
-              label={t(`diet_${code}`)}
-              value={profile.diets.includes(code)}
-              onToggle={() => toggleDiet(code)}
-            />
-          ))}
+          <Chips codes={DIET_CODES} selected={profile.diets} label={(code) => t(`diet_${code}`)} onToggle={toggleDiet} />
         </Card>
 
         <Card>
@@ -241,14 +230,7 @@ export function ProfileScreen() {
             {t('avoid')}
           </SectionTitle>
           <Text style={{ color: palette.muted, lineHeight: 20 }}>{t('avoidHint')}</Text>
-          {AVOID_CODES.map((code) => (
-            <SwitchRow
-              key={code}
-              label={t(`avoid_${code}`)}
-              value={profile.avoid.includes(code)}
-              onToggle={() => toggleAvoid(code)}
-            />
-          ))}
+          <Chips codes={AVOID_CODES} selected={profile.avoid} label={(code) => t(`avoid_${code}`)} onToggle={toggleAvoid} />
         </Card>
 
         <Card>
@@ -383,37 +365,12 @@ export function ProfileScreen() {
   );
 }
 
-/** Строка «название — переключатель» с высотой не меньше 44pt. */
-function SwitchRow({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
-  const palette = usePalette();
-  return (
-    <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
-      <Text style={[styles.switchLabel, { color: palette.text }]}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onToggle}
-        accessibilityLabel={label}
-        trackColor={{ true: palette.accent, false: palette.border }}
-        ios_backgroundColor={palette.border}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatar: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   whoText: { flex: 1, gap: 2 },
   stats: { flexDirection: 'row', gap: spacing.sm },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   switchLabel: { fontSize: 16, flexShrink: 1, paddingRight: spacing.md, ...fontFor('400') },
   input: { borderWidth: 1, borderRadius: radius.sm, padding: spacing.md, fontSize: 16, ...fontFor('400') },
   memberRow: {
