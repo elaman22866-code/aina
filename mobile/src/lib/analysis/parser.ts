@@ -1,8 +1,8 @@
 // Порт backend/app/domain/parser.py: сырой текст состава → дерево ингредиентов.
 
-import { findECodes, normalizeText, stripChars, stripECodes, words, WORD_CHARS } from './text';
+import { findECodes, fixLookalikes, normalizeText, stripChars, stripECodes, words, WORD_CHARS } from './text';
 
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;
 
 const PREFIX_RE = /^\s*(?:состав(?:\s+продукта)?|құрамы|ingredients?|ингредиенты)\s*[:\-–—]?\s*/i;
 
@@ -62,7 +62,7 @@ export type ParseResult = {
 
 export function parseIngredients(rawText: string): ParseResult {
   let text = (rawText ?? '').replace(HYPHEN_BREAK_RE, '$1$2');
-  text = text.replaceAll('\n', ' ');
+  text = fixLookalikes(text.replaceAll('\n', ' '));
   text = text.replace(PREFIX_RE, '');
 
   const stop = text.search(STOP_RE);

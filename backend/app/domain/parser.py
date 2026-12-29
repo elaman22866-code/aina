@@ -11,9 +11,9 @@
 import re
 from dataclasses import dataclass, field
 
-from app.domain.normalize import find_e_codes, normalize_text, strip_e_codes
+from app.domain.normalize import find_e_codes, fix_lookalikes, normalize_text, strip_e_codes
 
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 
 _PREFIX_RE = re.compile(
     r"^\s*(?:состав(?:\s+продукта)?|құрамы|ingredients?|ингредиенты)\s*[:\-–—]?\s*",
@@ -85,7 +85,7 @@ class ParseResult:
 
 def parse_ingredients(raw_text: str) -> ParseResult:
     text = _HYPHEN_BREAK_RE.sub(r"\1\2", raw_text or "")
-    text = text.replace("\n", " ")
+    text = fix_lookalikes(text.replace("\n", " "))
     text = _PREFIX_RE.sub("", text)
 
     stop = _STOP_RE.search(text)

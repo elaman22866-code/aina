@@ -29,6 +29,21 @@ E_CODE_RE = re.compile(
     re.VERBOSE | re.IGNORECASE,
 )
 
+# Латинские буквы, которые в русском или казахском слове стоят вместо похожей кириллической:
+# «Cахар», «peгулятор», «өсiмдiк». r → г, n → п, u → и — частая путаница распознавания текста с фото.
+_LATIN_TO_CYRILLIC = dict(
+    zip(
+        "ABCEHIKMOPTXYabcehikmnoprtuxy",
+        "АВСЕНІКМОРТХУаьсеһікмпоргтиху",
+        strict=True,
+    )
+)
+# Кириллические буквы, у которых есть латинский двойник: по ним язык слова не определить.
+_CYRILLIC_TWINS = frozenset("АВЕКМНОРСТУХІҺавекмнорстухіһ")
+_LETTERS = "A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі"
+# Слово вплотную к цифре — это Е-код или единица измерения: «E160аi» трогать нельзя.
+_WORD_RE = re.compile(rf"(?<![{_LETTERS}0-9])[{_LETTERS}]{{2,}}(?![{_LETTERS}0-9])")
+
 _SPACES_RE = re.compile(r"\s+")
 _PUNCT_EDGES_RE = re.compile(r"^[\s.,;:*•·\-–—]+|[\s.,;:*•·\-–—]+$")
 
@@ -63,9 +78,29 @@ def strip_e_codes(text: str) -> str:
     return E_CODE_RE.sub(" ", text)
 
 
+def _fix_word(match: re.Match[str]) -> str:
+    word = match.group()
+    latin = [ch for ch in word if ch.isascii()]
+    if not latin or any(ch not in _LATIN_TO_CYRILLIC for ch in latin):
+        return word
+    certain = any(not ch.isascii() and ch not in _CYRILLIC_TWINS for ch in word)
+    if not certain and len(word) - len(latin) < len(latin):
+        return word
+    return "".join(_LATIN_TO_CYRILLIC.get(ch, ch) for ch in word)
+
+
+def fix_lookalikes(text: str) -> str:
+    """Заменяет латинские буквы кириллическими внутри смешанных слов.
+
+    Слово считается русским или казахским, если в нём есть буква без латинского двойника
+    или кириллицы не меньше, чем латиницы.
+    """
+    return _WORD_RE.sub(_fix_word, text)
+
+
 def normalize_text(text: str) -> str:
-    """Ключ для сопоставления: NFKC, нижний регистр, ё→е, одиночные пробелы, без краевой пунктуации."""
-    text = unicodedata.normalize("NFKC", text).lower().replace("ё", "е")
+    """Ключ для сопоставления: NFKC, двойники, нижний регистр, ё→е, одиночные пробелы, без краевой пунктуации."""
+    text = fix_lookalikes(unicodedata.normalize("NFKC", text)).lower().replace("ё", "е")
     text = _SPACES_RE.sub(" ", text)
     return _PUNCT_EDGES_RE.sub("", text)
 

@@ -43,6 +43,39 @@ export function stripECodes(text: string): string {
   return text.replace(new RegExp(E_CODE_SOURCE, 'gi'), ' ');
 }
 
+// Латинские буквы, которые в русском или казахском слове стоят вместо похожей кириллической:
+// «Cахар», «peгулятор», «өсiмдiк». r → г, n → п, u → и — частая путаница распознавания текста с фото.
+const LATIN_LOOKALIKES = 'ABCEHIKMOPTXYabcehikmnoprtuxy';
+const CYRILLIC_FOR_LATIN = 'АВСЕНІКМОРТХУаьсеһікмпоргтиху';
+/** Кириллические буквы, у которых есть латинский двойник: по ним язык слова не определить. */
+const CYRILLIC_TWINS = 'АВЕКМНОРСТУХІҺавекмнорстухіһ';
+// Слово вплотную к цифре — это Е-код или единица измерения: «E160аi» трогать нельзя.
+const WORD_RE = new RegExp(`(?<![${LETTERS}0-9])[${LETTERS}]{2,}(?![${LETTERS}0-9])`, 'g');
+
+/**
+ * Заменяет латинские буквы кириллическими внутри смешанных слов. Слово считается русским или казахским,
+ * если в нём есть буква без латинского двойника или кириллицы не меньше, чем латиницы.
+ */
+export function fixLookalikes(text: string): string {
+  return text.replace(WORD_RE, (word) => {
+    let fixed = '';
+    let latin = 0;
+    let certain = false;
+    for (const ch of word) {
+      if (/[A-Za-z]/.test(ch)) {
+        const index = LATIN_LOOKALIKES.indexOf(ch);
+        if (index < 0) return word;
+        latin++;
+        fixed += CYRILLIC_FOR_LATIN[index];
+      } else {
+        if (!CYRILLIC_TWINS.includes(ch)) certain = true;
+        fixed += ch;
+      }
+    }
+    return latin > 0 && (certain || word.length - latin >= latin) ? fixed : word;
+  });
+}
+
 const PUNCT_EDGES_RE = /^[\s.,;:*•·\-–—]+|[\s.,;:*•·\-–—]+$/g;
 
 function nfkc(text: string): string {
@@ -53,9 +86,9 @@ function nfkc(text: string): string {
   }
 }
 
-/** Ключ для сопоставления: NFKC, нижний регистр, ё→е, одиночные пробелы, без краевой пунктуации. */
+/** Ключ для сопоставления: NFKC, латинские двойники в русских словах, нижний регистр, ё→е, одиночные пробелы, без краевой пунктуации. */
 export function normalizeText(text: string): string {
-  return nfkc(text).toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ').replace(PUNCT_EDGES_RE, '');
+  return fixLookalikes(nfkc(text)).toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ').replace(PUNCT_EDGES_RE, '');
 }
 
 /** Слова строки, как str.split() в Python: без пустых элементов. */

@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.normalize import find_e_codes, normalize_text, word_bag_key
+from app.domain.normalize import find_e_codes, fix_lookalikes, normalize_text, word_bag_key
 
 
 @pytest.mark.parametrize(
@@ -50,3 +50,28 @@ def test_normalize_text():
 
 def test_word_bag_key_ignores_order():
     assert word_bag_key("масло пальмовое") == word_bag_key("Пальмовое масло")
+
+
+@pytest.mark.parametrize(
+    ("broken", "fixed"),
+    [
+        ("Cахар", "Сахар"),  # латинская C
+        ("peгулятор", "регулятор"),
+        ("mолоко", "молоко"),
+        ("arент", "агент"),
+        ("nшеничная", "пшеничная"),
+        ("CОСТАВ", "СОСТАВ"),
+        ("өсiмдiк", "өсімдік"),  # латинская i в казахском слове
+    ],
+)
+def test_fix_lookalikes(broken, fixed):
+    assert fix_lookalikes(broken) == fixed
+    assert normalize_text(broken) == normalize_text(fixed)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["sugar, cocoa", "E330, Е471, E160a(ii), E150d", "cоcoa", "thermоphilus", "Omega-3 и витамин B12", "өсімдік майы"],
+)
+def test_fix_lookalikes_keeps_other_words(text):
+    assert fix_lookalikes(text) == text
