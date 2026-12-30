@@ -1,44 +1,51 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
 
+import { BrandGradient } from '@/components/gradient';
+import { HalalStatusCard } from '@/components/halal-status';
 import { Icon } from '@/components/icon';
-import { SectionHero } from '@/components/screen-hero';
+import { PressableScale } from '@/components/pressable-scale';
+import { ProductThumb } from '@/components/product-thumb';
+import { HeaderButton, ScreenHeader } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { CATALOG_INFO, type CatalogProduct, catalogHalalCertificates, catalogProductsByHalalCert, catalogSearchProducts } from '@/lib/catalog';
 import { termsOf } from '@/lib/catalog-queries';
-import { findCertificates, formatCertDate, HALAL_REGISTRY_URL, type HalalCertificate, halalStatus, type HalalStatus, parseHalalCert } from '@/lib/halal';
-import { fontFor, radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
+import { catalogDate } from '@/lib/catalog-version';
+import { findCertificates, formatCertDate, HALAL_REGISTRY_URL, halalStatus, type HalalStatus, parseHalalCert } from '@/lib/halal';
+import { fontFor, radius, shadows, spacing, typography, usePalette } from '@/theme';
 
 const MIN_QUERY = 2;
 
 /**
- * AINA HALAL: найти продукт и увидеть, что о нём известно по реестру Halal Damu, проверить номер
- * свидетельства и посмотреть марки со свидетельствами из каталога. «Сертифицировано» не пишем нигде —
- * свидетельство выдаётся марке, а не товару (lib/halal.ts); отсутствие сведений ≠ «не халал».
+ * «Проверка HALAL»: одно поле и для продукта, и для номера свидетельства, результат — статус с источником,
+ * ниже марки со свидетельствами из каталога. «Сертифицировано» не пишем нигде: свидетельство выдаётся марке,
+ * а не товару (lib/halal.ts); отсутствие сведений ≠ «не халал».
  */
 export function HalalScreen() {
   const t = useT();
   const palette = usePalette();
   const { profile } = useProfile();
+  const [scroller, setScroller] = useState<ScrollViewInstance | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CatalogProduct[] | null>(null);
+  const [picked, setPicked] = useState<CatalogProduct | null>(null);
+  const [about, setAbout] = useState(false);
   const [certs, setCerts] = useState<{ cert: string; count: number }[]>([]);
-  const [number, setNumber] = useState('');
-  const [checked, setChecked] = useState<HalalCertificate[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [openProducts, setOpenProducts] = useState<CatalogProduct[]>([]);
   const today = useMemo(() => new Date(), []);
+  const trimmed = query.trim();
 
   useEffect(() => {
     catalogHalalCertificates().then(setCerts).catch(() => setCerts([]));
   }, []);
 
   useEffect(() => {
-    const trimmed = query.trim();
     if (trimmed.length < MIN_QUERY) return;
     let alive = true;
     const timer = setTimeout(() => {
@@ -50,7 +57,7 @@ export function HalalScreen() {
       alive = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [trimmed]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +70,17 @@ export function HalalScreen() {
     };
   }, [open]);
 
+  function type(text: string) {
+    setQuery(text);
+    setPicked(null);
+    setResults(null);
+  }
+
+  function pick(product: CatalogProduct) {
+    setPicked(product);
+    scroller?.scrollTo({ y: 0, animated: true });
+  }
+
   const chip = (status: HalalStatus) => {
     if (status.kind === 'brand' && !status.expired) return { label: t('halalChipBrand'), bg: palette.accentSoft, ink: palette.accentInk };
     if (status.kind === 'brand') return { label: t('halalChipExpired'), bg: palette.attentionSoft, ink: palette.attentionInk };
@@ -70,158 +88,221 @@ export function HalalScreen() {
     return { label: t('halalChipUnknown'), bg: palette.surfaceAlt, ink: palette.muted };
   };
 
-  const nameOf = (product: CatalogProduct) => product.name?.[profile.lang] ?? product.name?.ru ?? product.name?.kk ?? product.name?.en ?? null;
+  const nameOf = (product: CatalogProduct) =>
+    product.name?.[profile.lang] ?? product.name?.ru ?? product.name?.kk ?? product.name?.en ?? product.barcode;
   const openProduct = (product: CatalogProduct) => router.push({ pathname: '/barcode/[code]', params: { code: product.barcode } });
-  const date = (() => {
-    const [y, m, d] = CATALOG_INFO.version.split('-');
-    return `${d}.${m}.${y}`;
-  })();
-  const shownResults = query.trim().length < MIN_QUERY ? null : results;
+  const date = catalogDate(CATALOG_INFO.version);
+
+  const active = trimmed.length >= MIN_QUERY;
+  const products = active ? results : null;
+  // Номер свидетельства ищем только по запросу с цифрой: слово «халал» нашло бы их все.
+  const foundCerts = active && /\d/.test(trimmed) ? findCertificates(certs.map((c) => c.cert), trimmed) : [];
+  const selected = active ? (picked ?? (products?.length === 1 ? products[0] : null)) : null;
+  const others = (products ?? []).filter((product) => product.barcode !== selected?.barcode);
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <SectionHero title={t('halalTitle')} subtitle={t('halalHeroTitle')} art="halal" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ThemedText variant="subhead" tone="muted">
-          {t('halalHeroText')}
-        </ThemedText>
-
-        <Card>
-          <SectionTitle icon="search-outline" tint="teal">
-            {t('halalSearchTitle')}
-          </SectionTitle>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('halalSearchPlaceholder')}
-            placeholderTextColor={palette.muted}
-            autoCorrect={false}
-            accessibilityLabel={t('halalSearchTitle')}
-            style={[styles.input, { color: palette.text, borderColor: palette.border, backgroundColor: palette.background }]}
-          />
-          {shownResults === null && query.trim().length >= MIN_QUERY ? <ActivityIndicator color={palette.accent} /> : null}
-          {shownResults && shownResults.length === 0 ? (
-            <ThemedText variant="subhead" tone="muted">
-              {t('halalSearchEmpty')}
+      <ScreenHeader
+        title={t('halalHeroTitle')}
+        right={<HeaderButton icon="info" label={t('halalAbout')} onPress={() => setAbout((value) => !value)} />}
+      />
+      <ScrollView ref={setScroller} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={[styles.banner, { backgroundColor: palette.buttonTo }]}>
+          <BrandGradient />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Image source={require('../../../assets/images/3d/crescent.png')} style={styles.crescent} contentFit="contain" />
+          </View>
+          <View style={styles.flex}>
+            <ThemedText variant="title1" color={palette.onButton} style={styles.bannerTitle}>
+              HALAL
             </ThemedText>
-          ) : null}
-          {(shownResults ?? []).map((product) => {
-            const look = chip(halalStatus(product, today));
-            return (
-              <Pressable
-                key={product.barcode}
-                onPress={() => openProduct(product)}
-                accessibilityRole="button"
-                style={[styles.result, { borderBottomColor: palette.border }]}
-              >
-                <View style={styles.flex}>
-                  <ThemedText variant="subhead" numberOfLines={2}>
-                    {nameOf(product) ?? product.barcode}
-                  </ThemedText>
-                  <ThemedText variant="footnote" tone="muted" numberOfLines={1}>
-                    {[product.brand, product.barcode].filter(Boolean).join(' · ')}
-                  </ThemedText>
-                </View>
-                <View style={[styles.chip, { backgroundColor: look.bg }]}>
-                  <ThemedText variant="caption" color={look.ink} style={styles.bold}>
-                    {look.label}
-                  </ThemedText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </Card>
+            <ThemedText variant="callout" color={palette.onButton}>
+              {t('halalBannerText')}
+            </ThemedText>
+          </View>
+        </View>
 
-        <Card>
-          <SectionTitle icon="document-text-outline" tint="blue">
-            {t('halalCheckTitle')}
-          </SectionTitle>
-          <View style={styles.checkRow}>
+        <View style={styles.body}>
+          <View style={[styles.search, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <Icon name="search" size={20} color={palette.accent} />
             <TextInput
-              value={number}
-              onChangeText={(text) => {
-                setNumber(text);
-                setChecked(null);
-              }}
-              placeholder={t('halalCheckPlaceholder')}
+              value={query}
+              onChangeText={type}
+              placeholder={t('halalSearchPlaceholder')}
               placeholderTextColor={palette.muted}
               autoCorrect={false}
-              accessibilityLabel={t('halalCheckTitle')}
-              style={[styles.input, styles.grow, { color: palette.text, borderColor: palette.border, backgroundColor: palette.background }]}
+              returnKeyType="search"
+              accessibilityLabel={t('halalSearchPlaceholder')}
+              style={[styles.input, { color: palette.text }]}
             />
-            <Button
-              title={t('halalCheckButton')}
-              size="sm"
-              disabled={!number.trim()}
-              onPress={() => setChecked(findCertificates(certs.map((c) => c.cert), number))}
-            />
+            {query ? (
+              <Pressable onPress={() => type('')} hitSlop={spacing.md} accessibilityRole="button" accessibilityLabel={t('searchClear')}>
+                <Icon name="close-circle" size={20} color={palette.muted} />
+              </Pressable>
+            ) : null}
           </View>
-          {checked && checked.length === 0 ? (
-            <ThemedText variant="subhead" tone="muted">
-              {t('halalCheckNotFound')}
-            </ThemedText>
-          ) : null}
-          {checked && checked.length > 0 ? (
-            <View style={styles.found}>
-              <ThemedText variant="subhead" style={styles.bold}>
-                {t('halalCheckFound')}
-              </ThemedText>
-              {checked.map((cert) => (
-                <ThemedText key={`${cert.number}-${cert.holder}`} variant="subhead">
-                  № {cert.number} · «{cert.holder}» · {t('halalValidTo').toLowerCase()} {formatCertDate(cert.validTo)}
-                </ThemedText>
-              ))}
-            </View>
-          ) : null}
-        </Card>
 
-        <Card>
-          <SectionTitle icon="ribbon-outline" tint="violet">
-            {t('halalCertificates')}
-          </SectionTitle>
-          {certs.map(({ cert: text, count }) => {
-            const cert = parseHalalCert(text);
-            if (!cert) return null;
-            const expired = halalStatus({ isHalal: false, halalCert: text }, today).kind === 'brand' && cert.validTo < today.toISOString().slice(0, 10);
-            const isOpen = open === text;
-            return (
-              <View key={text} style={[styles.cert, { borderBottomColor: palette.border }]}>
-                <Pressable onPress={() => setOpen(isOpen ? null : text)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} style={styles.certHead}>
-                  <View style={styles.flex}>
-                    <ThemedText variant="headline">{cert.holder}</ThemedText>
-                    <ThemedText variant="footnote" tone="muted">
-                      № {cert.number} · {expired ? t('halalValidToExpired').toLowerCase() : t('halalValidTo').toLowerCase()} {formatCertDate(cert.validTo)} ·{' '}
-                      {t('halalProducts', { count })}
+          {about ? (
+            <Card>
+              <ThemedText variant="headline">{t('halalAbout')}</ThemedText>
+              <ThemedText variant="subhead" tone="muted">
+                {t('halalHeroText')}
+              </ThemedText>
+              <ThemedText variant="subhead" tone="muted">
+                {t('halalUnknownText')}
+              </ThemedText>
+            </Card>
+          ) : null}
+
+          {active ? (
+            <>
+              <SectionTitle>{t('halalResult')}</SectionTitle>
+              {foundCerts.length ? (
+                <Card style={{ backgroundColor: palette.accentSoft }}>
+                  <ThemedText variant="headline" color={palette.accentInk}>
+                    {t('halalCheckFound')}
+                  </ThemedText>
+                  {foundCerts.map((cert) => (
+                    <ThemedText key={`${cert.number}-${cert.holder}`} variant="subhead">
+                      № {cert.number} · «{cert.holder}» · {t('halalValidTo').toLowerCase()} {formatCertDate(cert.validTo)}
                     </ThemedText>
-                  </View>
-                  {expired ? (
-                    <View style={[styles.chip, { backgroundColor: palette.attentionSoft }]}>
-                      <ThemedText variant="caption" color={palette.attentionInk} style={styles.bold}>
-                        {t('halalChipExpired')}
+                  ))}
+                </Card>
+              ) : null}
+              {products === null ? <ActivityIndicator color={palette.accent} /> : null}
+              {products?.length === 0 && !foundCerts.length ? (
+                <Card>
+                  <ThemedText variant="subhead" tone="muted">
+                    {/^[\d\s№./-]+$/.test(trimmed) ? t('halalCheckNotFound') : t('halalSearchEmpty')}
+                  </ThemedText>
+                </Card>
+              ) : null}
+
+              {selected ? (
+                <View style={styles.selected}>
+                  <PressableScale
+                    onPress={() => openProduct(selected)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${nameOf(selected)}. ${t('halalOpenCard')}`}
+                    style={[styles.product, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                  >
+                    <ProductThumb barcode={selected.barcode} size={72} />
+                    <View style={styles.flex}>
+                      <ThemedText variant="headline" numberOfLines={3}>
+                        {nameOf(selected)}
+                      </ThemedText>
+                      <ThemedText variant="footnote" tone="muted" numberOfLines={1}>
+                        {[selected.brand, selected.barcode].filter(Boolean).join(' · ')}
                       </ThemedText>
                     </View>
-                  ) : null}
-                  <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={palette.muted} />
-                </Pressable>
-                {isOpen
-                  ? openProducts.map((product) => (
-                      <Pressable key={product.barcode} onPress={() => openProduct(product)} accessibilityRole="button" style={styles.subProduct}>
-                        <Icon name="cube-outline" size={16} color={palette.muted} />
-                        <ThemedText variant="subhead" numberOfLines={1} style={styles.flex}>
-                          {nameOf(product) ?? product.barcode}
-                        </ThemedText>
-                      </Pressable>
-                    ))
-                  : null}
-              </View>
-            );
-          })}
-        </Card>
+                    <Icon name="forward" size={20} color={palette.muted} />
+                  </PressableScale>
+                  <HalalStatusCard status={halalStatus(selected, today)} />
+                </View>
+              ) : null}
 
-        <ThemedText variant="footnote" tone="muted" style={styles.note}>
-          {t('halalUnknownText')} {t('halalSource', { date })}
-        </ThemedText>
-        <Button title={t('halalOpenRegistry')} icon="open-outline" variant="secondary" onPress={() => Linking.openURL(HALAL_REGISTRY_URL[profile.lang])} />
+              {others.length ? (
+                <View style={[styles.list, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                  {others.map((product, index) => {
+                    const look = chip(halalStatus(product, today));
+                    return (
+                      <Pressable
+                        key={product.barcode}
+                        onPress={() => pick(product)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${nameOf(product)}, ${look.label}`}
+                        style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border }]}
+                      >
+                        <ProductThumb barcode={product.barcode} size={44} />
+                        <View style={styles.flex}>
+                          <ThemedText variant="subhead" numberOfLines={2} style={styles.semibold}>
+                            {nameOf(product)}
+                          </ThemedText>
+                          <View style={[styles.chip, { backgroundColor: look.bg }]}>
+                            <ThemedText variant="caption" color={look.ink} style={styles.bold}>
+                              {look.label}
+                            </ThemedText>
+                          </View>
+                        </View>
+                        <Icon name="forward" size={18} color={palette.muted} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </>
+          ) : null}
+
+          {certs.length ? (
+            <>
+              <SectionTitle>{t('halalBrands')}</SectionTitle>
+              <View style={[styles.list, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                {certs.map(({ cert: text, count }, index) => {
+                  const cert = parseHalalCert(text);
+                  if (!cert) return null;
+                  const status = halalStatus({ isHalal: false, halalCert: text }, today);
+                  const expired = status.kind === 'brand' && status.expired;
+                  const isOpen = open === text;
+                  return (
+                    <View key={text} style={index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border }}>
+                      <Pressable
+                        onPress={() => setOpen(isOpen ? null : text)}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: isOpen }}
+                        style={styles.row}
+                      >
+                        <View style={styles.flex}>
+                          <ThemedText variant="callout" style={styles.semibold}>
+                            {cert.holder}
+                          </ThemedText>
+                          <ThemedText variant="footnote" tone="muted">
+                            № {cert.number} · {(expired ? t('halalValidToExpired') : t('halalValidTo')).toLowerCase()} {formatCertDate(cert.validTo)}
+                          </ThemedText>
+                          <ThemedText variant="footnote" tone="muted">
+                            {t('halalBrandsCount', { count })}
+                          </ThemedText>
+                        </View>
+                        {expired ? (
+                          <View style={[styles.chip, { backgroundColor: palette.attentionSoft }]}>
+                            <ThemedText variant="caption" color={palette.attentionInk} style={styles.bold}>
+                              {t('halalChipExpired')}
+                            </ThemedText>
+                          </View>
+                        ) : null}
+                        <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={palette.muted} />
+                      </Pressable>
+                      {isOpen
+                        ? openProducts.map((product) => (
+                            <Pressable
+                              key={product.barcode}
+                              onPress={() => openProduct(product)}
+                              accessibilityRole="button"
+                              style={styles.subProduct}
+                            >
+                              <ProductThumb barcode={product.barcode} size={36} />
+                              <ThemedText variant="subhead" numberOfLines={2} style={styles.flex}>
+                                {nameOf(product)}
+                              </ThemedText>
+                            </Pressable>
+                          ))
+                        : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+
+          <Button
+            title={t('halalOpenRegistry')}
+            icon="external"
+            variant="secondary"
+            onPress={() => Linking.openURL(HALAL_REGISTRY_URL[profile.lang])}
+          />
+          <ThemedText variant="footnote" tone="muted" style={styles.note}>
+            {t('halalSource', { date })}
+          </ThemedText>
+        </View>
       </ScrollView>
     </View>
   );
@@ -229,25 +310,37 @@ export function HalalScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
-  flex: { flex: 1 },
-  // В вебе у поля ввода своя ширина «на 20 символов» — без нулевой основы оно выталкивает кнопку за край.
-  grow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  content: { paddingBottom: spacing.xxl * 2 },
+  body: { padding: spacing.lg, gap: spacing.md },
+  flex: { flex: 1, gap: 2 },
   bold: { ...fontFor('700') },
-  input: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    minHeight: TOUCH_TARGET,
-    fontSize: typography.callout.fontSize,
-    ...fontFor('400'),
+  semibold: { ...fontFor('600') },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 156 },
+  crescent: { width: 132, height: 132 },
+  bannerTitle: { letterSpacing: 1 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 50,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  result: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
-  chip: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, maxWidth: 140 },
-  checkRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  found: { gap: spacing.xs },
-  cert: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.sm, gap: spacing.xs },
-  certHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  subProduct: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingLeft: spacing.sm },
+  // Только размер шрифта: lineHeight у однострочного поля на iOS сдвигает текст вверх. minWidth — для веба.
+  input: { fontSize: typography.callout.fontSize, flex: 1, minWidth: 0, paddingVertical: spacing.sm, ...fontFor('400') },
+  selected: { gap: spacing.md },
+  product: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  list: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 60 },
+  chip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
+  subProduct: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   note: { textAlign: 'center', paddingHorizontal: spacing.sm },
 });

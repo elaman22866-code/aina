@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 import { useEffect } from 'react';
 import { type ColorValue, type GestureResponderEvent, StyleSheet, View } from 'react-native';
 import Animated, {
-  css,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -10,20 +9,22 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScanGlyph } from '@/components/color-icons';
+import { BrandGradient } from '@/components/gradient';
 import { type AinaIconName, Glyph } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
 import { useT } from '@/i18n';
 import { fontFor, motion, shadows, springs, usePalette } from '@/theme';
 
 /**
- * Значок вкладки: у выбранной он «наливается» — контур перетекает в заливку пружиной `springs.snappy`
- * (без перелёта), а под ним проявляется мягкая зелёная «таблетка». Двигается только значок: подпись
- * не прыгает, содержимое вкладок не «едет» — вкладки равны, а не вложены друг в друга.
+ * Значок вкладки: у выбранной контур перетекает в заливку пружиной `springs.snappy` (без перелёта).
+ * Двигается только значок: подпись не прыгает, содержимое вкладок не «едет» — вкладки равны.
  * С «Уменьшением движения» — короткий кроссфейд без масштаба.
  */
 function icon(name: AinaIconName) {
-  const TabIcon = ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => {
+  const TabIcon = ({ color, focused }: { color: ColorValue; size: number; focused: boolean }) => {
     const palette = usePalette();
     const reduced = useReducedMotion();
     const fill = useSharedValue(focused ? 1 : 0);
@@ -40,16 +41,15 @@ function icon(name: AinaIconName) {
       transform: [{ scale: reduced ? 1 : 0.86 + 0.14 * fill.get() }],
     }));
     const tint = String(color);
-    const glyphSize = size - 2;
     return (
-      <Animated.View style={[styles.pill, pill.transition, { backgroundColor: focused ? palette.accentSoft : 'transparent' }]}>
+      <View style={styles.icon}>
         <Animated.View style={[styles.layer, outline]}>
-          <Glyph name={name} size={glyphSize} color={tint} />
+          <Glyph name={name} size={25} color={tint} />
         </Animated.View>
         <Animated.View style={[styles.layer, solid]}>
-          <Glyph name={name} size={glyphSize} color={tint} filled knockout={palette.accentSoft} />
+          <Glyph name={name} size={25} color={tint} filled knockout={palette.surface} />
         </Animated.View>
-      </Animated.View>
+      </View>
     );
   };
   TabIcon.displayName = `TabIcon(${name})`;
@@ -58,9 +58,7 @@ function icon(name: AinaIconName) {
 
 /**
  * Сканер — главное действие приложения, поэтому он не одна из пяти вкладок, а круглая зелёная
- * кнопка по центру, приподнятая над панелью (как «+» в образце). Белое кольцо отделяет её
- * от содержимого экрана под панелью. Подписи нет: значок сканера узнаётся сам, а для диктора
- * есть accessibilityLabel.
+ * кнопка по центру, приподнятая над панелью. Белое кольцо отделяет её от содержимого экрана.
  */
 function ScanTabButton({
   onPress,
@@ -80,9 +78,10 @@ function ScanTabButton({
         accessibilityLabel={label}
         accessibilityState={{ selected }}
         scaleTo={0.92}
-        style={[styles.fab, shadows.float, { backgroundColor: palette.accent, borderColor: palette.surface }]}
+        style={[styles.fab, shadows.float, { backgroundColor: palette.buttonTo, borderColor: palette.surface }]}
       >
-        <Glyph name="scan" size={30} color={palette.onAccent} />
+        <BrandGradient radius={(FAB - RING * 2) / 2} />
+        <ScanGlyph size={32} color={palette.onButton} />
       </PressableScale>
     </View>
   );
@@ -91,6 +90,7 @@ function ScanTabButton({
 export default function TabsLayout() {
   const t = useT();
   const palette = usePalette();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
@@ -100,15 +100,17 @@ export default function TabsLayout() {
         transitionSpec: { animation: 'timing', config: { duration: motion.fast } },
         tabBarActiveTintColor: palette.accent,
         tabBarInactiveTintColor: palette.muted,
-        tabBarStyle: [styles.bar, { backgroundColor: palette.surface, borderTopColor: palette.border }],
+        tabBarStyle: [styles.bar, { height: BAR + insets.bottom, backgroundColor: palette.surface, borderTopColor: palette.border }],
         tabBarLabelStyle: styles.label,
+        // Без боковых полей «Уведомления» помещаются целиком и на узком телефоне.
+        tabBarItemStyle: styles.item,
       }}
     >
-      {/* У вкладок своя пастельная шапка внутри экрана (ScreenHero), системной нет. */}
-      <Tabs.Screen name="search" options={{ title: t('tabHome'), tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="registry" options={{ title: t('tabRegistry'), tabBarIcon: icon('registry') }} />
+      {/* Реестр и ИИ-помощник открываются плитками «Главной» поверх вкладок: внизу не больше пяти пунктов. */}
+      <Tabs.Screen name="index" options={{ title: t('tabHome'), tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="history" options={{ title: t('tabHistory'), tabBarIcon: icon('history') }} />
       <Tabs.Screen
-        name="index"
+        name="scanner"
         options={{
           title: t('tabScanner'),
           tabBarButton: (props) => (
@@ -120,38 +122,30 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="assistant"
-        options={{ title: t('tabAssistant'), tabBarIcon: icon('assistant') }}
-      />
-      <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('profile') }} />
+      <Tabs.Screen name="alerts" options={{ title: t('tabAlerts'), tabBarIcon: icon('bell') }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('person') }} />
     </Tabs>
   );
 }
 
-const pill = css.create({
-  transition: {
-    transitionProperty: 'backgroundColor',
-    transitionDuration: motion.base - 20,
-    transitionTimingFunction: motion.cssEasing,
-  },
-});
-
-const FAB = 62;
+const BAR = 58;
+const FAB = 66;
+const RING = 4;
 
 const styles = StyleSheet.create({
   bar: { borderTopWidth: StyleSheet.hairlineWidth, overflow: 'visible' },
-  pill: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 30, height: 28 },
   // Контур и заливка лежат друг на друге: переход — это смена прозрачности, раскладка не меняется.
   layer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, ...fontFor('600') },
+  item: { paddingHorizontal: 0 },
+  label: { fontSize: 10, ...fontFor('600') },
   fabSlot: { flex: 1, alignItems: 'center', overflow: 'visible' },
   // Кнопка поднята на треть над панелью: её видно сразу, но она не закрывает содержимое экрана.
   fab: {
     width: FAB,
     height: FAB,
     borderRadius: FAB / 2,
-    borderWidth: 4,
+    borderWidth: RING,
     marginTop: -FAB / 3,
     alignItems: 'center',
     justifyContent: 'center',

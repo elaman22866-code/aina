@@ -1,7 +1,7 @@
 import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { SectionHero } from '@/components/screen-hero';
+import { ScreenHero } from '@/components/screen-hero';
 import { AlertCard } from '@/components/watch-alerts';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, SectionTitle, type IconName } from '@/components/ui';
@@ -34,11 +34,9 @@ export function AlertsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <SectionHero title={t('alertsTitle')} subtitle={t('alertsHeroTitle')} icon="notifications" tone="blue" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <ThemedText variant="subhead" tone="muted">
-          {t('alertsHeroText')}
-        </ThemedText>
+      <ScrollView>
+        <ScreenHero title={t('tabAlerts')} subtitle={t('alertsHeroText')} />
+        <View style={styles.content}>
 
         {alerts.length ? (
           alerts.map((alert) => <AlertCard key={alert.key} alert={alert} detailed onDismiss={() => dismiss(alert.key)} />)
@@ -110,6 +108,7 @@ export function AlertsScreen() {
           ))}
           <Button title={t('registryOfficial')} variant="secondary" icon="open-outline" onPress={() => Linking.openURL(KSEK_URL[profile.lang])} />
         </Card>
+        </View>
       </ScrollView>
     </View>
   );
@@ -117,7 +116,7 @@ export function AlertsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl * 2 },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   always: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },

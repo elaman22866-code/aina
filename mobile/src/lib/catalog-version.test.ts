@@ -1,4 +1,4 @@
-import { catalogBaseUrl, isNewerCatalog } from './catalog-version';
+import { catalogBaseUrl, catalogDate, isNewerCatalog } from './catalog-version';
 
 describe('isNewerCatalog', () => {
   it('сравнивает дату сборки: вшитый старый каталог не затирает скачанный новый', () => {
@@ -24,5 +24,12 @@ describe('catalogBaseUrl', () => {
   });
   it('без адресов обновления нет', () => {
     expect(catalogBaseUrl('  ', null)).toBeNull();
+  });
+});
+
+describe('catalogDate', () => {
+  it('берёт из версии только дату, без числа товаров', () => {
+    expect(catalogDate('2026-10-12-14994')).toBe('12.10.2026');
+    expect(catalogDate('dev')).toBe('dev');
   });
 });

@@ -156,6 +156,29 @@ const GLYPHS = {
     body: ['M10 4h4v5.2l4.7 7.6a2.4 2.4 0 0 1-2 3.2H7.2a2 2 0 0 1-1.7-3l4.5-7.8Z'],
     detail: ['M9 4h6', 'M7.6 15h8.8'],
   },
+  history: { body: [], detail: ['M4 5v4.5h4.5', 'M4.3 9.5A8.3 8.3 0 1 1 3.7 13', 'M12 8v4.5l3 2'] },
+  torch: { body: ['M13 3 5.5 13.2H11L10 21l8-10.6h-5.6Z'] },
+  keyboard: {
+    body: ['M5 6.5h14a2 2 0 0 1 2 2v6a3 3 0 0 1-3 3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z'],
+    detail: ['M7 10h.01', 'M10.3 10h.01', 'M13.7 10h.01', 'M17 10h.01', 'M8.5 14h7'],
+  },
+  arrowBack: { body: [], detail: ['M20 12H4', 'M11 5l-7 7 7 7'] },
+  arrowUpLeft: { body: [], detail: ['M17.5 17.5 7 7', 'M7 14.5V7h7.5'] },
+  scales: {
+    body: [],
+    detail: [
+      'M12 4v15.5',
+      'M8 19.5h8',
+      'M5 7h14',
+      'M5 7 2.5 13.2a2.7 2.7 0 0 0 5 0Z',
+      'M19 7l-2.5 6.2a2.7 2.7 0 0 0 5 0Z',
+    ],
+  },
+  plus: { body: [], detail: ['M12 5v14', 'M5 12h14'] },
+  copy: {
+    body: ['M10.5 8h7a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 8 17.5v-7A2.5 2.5 0 0 1 10.5 8Z'],
+    outer: ['M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8'],
+  },
 } satisfies Record<string, GlyphShape>;
 
 export type AinaIconName = keyof typeof GLYPHS;

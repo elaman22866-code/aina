@@ -14,6 +14,7 @@ import {
   DEHYDRATION_SIGNS,
   EMPTY_ANSWERS,
   type Fever,
+  type HubSymptom,
   RED_FLAGS,
   RISK_GROUPS,
   type SymptomAnswers,
@@ -31,10 +32,16 @@ function toggle<T>(list: T[], item: T): T[] {
  * и меняется сразу: человек видит «нужна срочная помощь» в тот момент, когда отметил тревожный
  * признак, а не после последнего вопроса. Это не диагноз — экран так и пишет.
  */
-export function CareCheckScreen() {
+export function CareCheckScreen({ marked = [] }: { marked?: HubSymptom[] }) {
   const t = useT();
   const palette = usePalette();
-  const [answers, setAnswers] = useState<SymptomAnswers>(EMPTY_ANSWERS);
+  const [answers, setAnswers] = useState<SymptomAnswers>(() => ({
+    ...EMPTY_ANSWERS,
+    // Отмеченное на первом шаге (экран AINA Care) переносится сюда; температуру человек уточняет ниже.
+    common: COMMON_SYMPTOMS.filter((code) => marked.includes(code)),
+    fever: marked.includes('fever') ? 'low' : EMPTY_ANSWERS.fever,
+    dehydration: marked.includes('dehydration') ? ['suspected'] : [],
+  }));
   const result = triage(answers);
   const set = (patch: Partial<SymptomAnswers>) => setAnswers((prev) => ({ ...prev, ...patch }));
 
@@ -59,8 +66,8 @@ export function CareCheckScreen() {
   const verdict = look[result.level];
 
   const record = async () => {
-    const marked = [...answers.common.map((s) => t(`symptom_${s}`)), ...answers.redFlags.map((f) => t(`redflag_${f}`))];
-    const id = await startIncident({ symptoms: marked.map((s) => s.toLowerCase()).join(', ') });
+    const listed = [...answers.common.map((s) => t(`symptom_${s}`)), ...answers.redFlags.map((f) => t(`redflag_${f}`))];
+    const id = await startIncident({ symptoms: listed.map((s) => s.toLowerCase()).join(', ') });
     router.push({ pathname: '/care/incident/[id]', params: { id } });
   };
 

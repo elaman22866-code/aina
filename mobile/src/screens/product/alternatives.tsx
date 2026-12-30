@@ -5,7 +5,7 @@ import { SectionTitle } from '@/components/ui';
 import { useAlternatives } from '@/hooks/use-alternatives';
 import { useT } from '@/i18n';
 import type { ProductCard } from '@/lib/types';
-import { ProductRow } from '@/screens/lists';
+import { ProductRow, rowPosition } from '@/components/product-row';
 import { spacing } from '@/theme';
 
 /**
@@ -29,7 +29,7 @@ export function Alternatives({ card }: { card: ProductCard }) {
       </View>
       {/* Строки списка сами держат отступы от края экрана, а лист карточки уже с отступом. */}
       <View style={styles.rows}>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <ProductRow
             key={item.id}
             risk={item.overall}
@@ -39,6 +39,7 @@ export function Alternatives({ card }: { card: ProductCard }) {
             image={item.image}
             barcode={item.barcode}
             href={{ pathname: '/product/[id]', params: { id: item.id } }}
+            position={rowPosition(index, items.length)}
           />
         ))}
       </View>

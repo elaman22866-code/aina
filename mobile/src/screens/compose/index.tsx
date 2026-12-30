@@ -150,7 +150,7 @@ export function ComposeScreen(params: ComposeParams) {
             {/* Успех — единственный «праздничный» кадр этого экрана: иллюстрация, а не галочка в кружке. */}
             <Illustration name="success" size={132} breathe />
             <Text style={[styles.title, { color: palette.text }]}>{t('submitted')}</Text>
-            <Button title={t('tabScanner')} variant="secondary" onPress={() => router.replace('/')} />
+            <Button title={t('tabScanner')} variant="secondary" onPress={() => router.replace('/scanner')} />
           </Card>
         ) : (
           <Card>

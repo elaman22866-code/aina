@@ -1,7 +1,6 @@
-"""Иконка AINA во всех размерах — знак-лист с логотипа (components/logo.tsx) на светлом мятном фоне.
+"""Иконка AINA во всех размерах — знак с логотипа (components/logo.tsx), щит с листом, на светлой мяте.
 
-Тот же рисунок, что в приложении: тёмно-изумрудный лист, светлый лист внутри и белая прожилка, сетка
-100 × 100. Кривые Безье переводятся в многоугольники, заливка — построчно с 4 × 4 подвыборками на пиксель
+Тот же рисунок, что в приложении, сетка 100 × 112. Кривые Безье переводятся в многоугольники, заливка — построчно с 4 × 4 подвыборками на пиксель
 (сглаженные края), большие и малые размеры — уменьшением картинки 1024 × 1024. Чистый Python (zlib + struct),
 без Pillow и других библиотек.
 
@@ -23,30 +22,40 @@ def hex_rgb(value):
     return tuple(int(value[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-# Фон — мята макета (#DDF3E8) к почти белому, с тёплым бежевым свечением в нижнем углу.
-BG_TOP = hex_rgb('#DDF3E8')
-BG_BOTTOM = hex_rgb('#F8FAF9')
-BG_GLOW = hex_rgb('#F8EFE6')
-OUTER_FROM, OUTER_TO = hex_rgb('#08523B'), hex_rgb('#0E7A58')
-INNER_FROM, INNER_TO = hex_rgb('#2FA77B'), hex_rgb('#7FD8B4')
+# Фон — мята шапки (#DFF4EA) к почти белому.
+BG_TOP = hex_rgb('#D3EFE1')
+BG_BOTTOM = hex_rgb('#F5FAF8')
+STROKE = hex_rgb('#0A6B4B')
+OUTER = hex_rgb('#0E7A58')
+INNER = hex_rgb('#4DBE93')
 WHITE = (1.0, 1.0, 1.0)
-SHADOW = hex_rgb('#0B3D2C')
 
-# Знак занимает 64 % стороны иконки — внутри безопасного круга maskable-иконки и скругления iOS.
-MARK_SCALE = 0.74
-# Передний план адаптивной иконки Android — тот же знак, уменьшенный до безопасной зоны (66 из 108 dp).
-FOREGROUND_SCALE = 0.52
+# Высота знака от стороны иконки: внутри безопасного круга maskable-иконки и скругления iOS.
+MARK_SCALE = 0.68
+# Передний план адаптивной иконки Android — тот же знак внутри безопасной зоны (66 из 108 dp).
+FOREGROUND_SCALE = 0.5
 
-# Кривые знака на сетке 100 × 100 — как в logo.tsx.
-OUTER = [((16, 84), (6, 46), (38, 10), (88, 12)), ((88, 12), (90, 60), (58, 94), (16, 84))]
-INNER = [((24, 76), (16, 50), (38, 22), (74, 18)), ((74, 18), (48, 30), (32, 50), (24, 76))]
-VEIN = ((14, 86), (40, 66), (58, 44), (80, 18))
-VEIN_WIDTH = 4.5
+# Кривые знака на сетке 100 x 112 — как в logo.tsx (прямые записаны кривыми с опорами на отрезке).
+SHIELD = [
+    ((50, 5), (38, 14), (24, 18), (9, 19)),
+    ((9, 19), (9, 30), (9, 42), (9, 53)),
+    ((9, 53), (9, 79), (25, 96), (50, 107)),
+    ((50, 107), (75, 96), (91, 79), (91, 53)),
+    ((91, 53), (91, 42), (91, 30), (91, 19)),
+    ((91, 19), (76, 18), (62, 14), (50, 5)),
+]
+SHIELD_WIDTH = 7
+# Лист — на сетке 100 x 100, в знаке сдвинут на (19, 23) и уменьшен до 0,62.
+LEAF_OUTER = [((16, 84), (6, 46), (38, 10), (88, 12)), ((88, 12), (90, 60), (58, 94), (16, 84))]
+LEAF_INNER = [((24, 76), (16, 50), (38, 22), (74, 18)), ((74, 18), (48, 30), (32, 50), (24, 76))]
+VEIN = ((17, 85), (38, 63), (58, 42), (80, 20))
+VEINS = [((36, 64), (34, 44)), ((52, 48), (52, 29)), ((40, 63), (60, 64)), ((55, 48), (75, 48))]
 
 OUTPUTS = [
     ('assets/images/icon.png', 1024, 'full'),
     ('assets/images/android-icon-background.png', 1024, 'background'),
     ('assets/images/android-icon-foreground.png', 1024, 'foreground'),
+    ('assets/images/android-icon-monochrome.png', 1024, 'mono'),
     ('assets/images/favicon.png', 48, 'full'),
     ('public/apple-touch-icon.png', 180, 'full'),
     ('public/icon-192.png', 192, 'full'),
@@ -82,25 +91,51 @@ def closed_shape(curves):
     return pts
 
 
-def stroke_shape(curve, width):
-    """Прожилка: толстая у черешка и сходящая на нет к кончику листа — многоугольник по нормалям."""
-    line = bezier(*curve)
+def leaf_point(point):
+    return 19 + point[0] * 0.62, 23 + point[1] * 0.62
+
+
+def leaf_shape(curves):
+    return [leaf_point(p) for p in closed_shape(curves)]
+
+
+def offset_shape(points, distance):
+    """Замкнутый контур, сдвинутый наружу (> 0) или внутрь (< 0): так получается обводка щита."""
+    pts = [p for i, p in enumerate(points) if math.dist(p, points[i - 1]) > 1e-6]
+    out = []
+    for i, (x, y) in enumerate(pts):
+        (ax, ay), (bx, by) = pts[i - 1], pts[(i + 1) % len(pts)]
+        l1, l2 = math.hypot(x - ax, y - ay), math.hypot(bx - x, by - y)
+        # Щит обходится против часовой стрелки (на экране), наружу — нормаль (-dy, dx).
+        n1, n2 = (-(y - ay) / l1, (x - ax) / l1), (-(by - y) / l2, (bx - x) / l2)
+        nx, ny = n1[0] + n2[0], n1[1] + n2[1]
+        scale = min(2 / (nx * nx + ny * ny), 1.5)
+        out.append((x + nx * scale * distance, y + ny * scale * distance))
+    return out
+
+
+def stroke_shape(line, width):
+    """Линия с круглыми концами — многоугольник; ширина уже в единицах знака."""
+    half = width / 2
     left, right = [], []
     last = len(line) - 1
     for i, (x, y) in enumerate(line):
-        a = line[max(i - 1, 0)]
-        b = line[min(i + 1, last)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        length = math.hypot(dx, dy) or 1
-        half = width / 2 * (1 - 0.85 * i / last)
-        nx, ny = -dy / length * half, dx / length * half
+        a, b = line[max(i - 1, 0)], line[min(i + 1, last)]
+        length = math.dist(a, b)
+        nx, ny = -(b[1] - a[1]) / length * half, (b[0] - a[0]) / length * half
         left.append((x + nx, y + ny))
         right.append((x - nx, y - ny))
-    return left + right[::-1]
 
-def coverage(polygon, scale, offset):
+    def cap(center, start):
+        angle = math.atan2(start[1] - center[1], start[0] - center[0])
+        return [(center[0] + half * math.cos(angle - math.pi * k / 12), center[1] + half * math.sin(angle - math.pi * k / 12)) for k in range(1, 12)]
+
+    return left + cap(line[-1], left[-1]) + right[::-1] + cap(line[0], right[0])
+
+
+def coverage(polygon, scale, left, top):
     """Доля закрытия каждого пикселя многоугольником (правило чётности), холст BASE × BASE."""
-    pts = [(offset + x * scale, offset + y * scale) for x, y in polygon]
+    pts = [(left + x * scale, top + y * scale) for x, y in polygon]
     edges = list(zip(pts, pts[1:] + pts[:1]))
     cov = [0.0] * (BASE * BASE)
     weight = 1 / (SUB * SUB)
@@ -124,47 +159,39 @@ def coverage(polygon, scale, offset):
 
 
 def render_base(layer):
-    """Картинка 1024 × 1024 как список (r, g, b, a)."""
-    scale = BASE / 100 * (FOREGROUND_SCALE if layer == 'foreground' else MARK_SCALE)
-    offset = (BASE - 100 * scale) / 2
-    outer = inner = vein = shadow = None
+    """Картинка 1024 x 1024 как список (цвет, прозрачность)."""
+    small = layer in ('foreground', 'mono')
+    scale = BASE / 112 * (FOREGROUND_SCALE if small else MARK_SCALE)
+    left, top = (BASE - 100 * scale) / 2, (BASE - 112 * scale) / 2
+    layers = []
     if layer != 'background':
-        outer = coverage(closed_shape(OUTER), scale, offset)
-        inner = coverage(closed_shape(INNER), scale, offset)
-        vein = coverage(stroke_shape(VEIN, VEIN_WIDTH), scale, offset)
-        # Мягкая тень знака: тот же лист, сдвинутый вниз и размытый перекрытием нескольких сдвигов.
-        shadow = [0.0] * (BASE * BASE)
-        shifts = [(0, 2.2), (-1.2, 2.8), (1.2, 2.8), (0, 3.6)]
-        for sx, sy in shifts:
-            moved = coverage([(x + sx, y + sy) for x, y in closed_shape(OUTER)], scale, offset)
-            for i, value in enumerate(moved):
-                shadow[i] += value / len(shifts)
+        shield = closed_shape(SHIELD)
+        veins = [stroke_shape([leaf_point(p) for p in bezier(*VEIN)], 6 * 0.62)]
+        veins += [stroke_shape([leaf_point(a), leaf_point(b)], 4 * 0.62) for a, b in VEINS]
+        shapes = [
+            (offset_shape(shield, SHIELD_WIDTH / 2), STROKE),
+            (offset_shape(shield, -SHIELD_WIDTH / 2), WHITE),
+            (leaf_shape(LEAF_OUTER), OUTER),
+            (leaf_shape(LEAF_INNER), INNER),
+        ] + [(vein, WHITE) for vein in veins]
+        layers = [(coverage(shape, scale, left, top), color) for shape, color in shapes]
     pixels = []
     for y in range(BASE):
         for x in range(BASE):
             i = y * BASE + x
-            if layer == 'foreground':
-                color, alpha = WHITE, 0.0
-            else:
-                t = clamp((x * 0.3 + y) / (BASE * 1.3))
-                color = mix(BG_TOP, BG_BOTTOM, t)
-                glow = clamp(1 - math.hypot(x - BASE, y - BASE) / (BASE * 0.8)) * 0.8
-                color = mix(color, BG_GLOW, glow * glow)
-                alpha = 1.0
-            if layer != 'background':
-                s = shadow[i] * 0.22
-                if s > 0:
-                    color = mix(color, SHADOW, s) if alpha else color
-                    if not alpha:
-                        alpha = s
-                        color = SHADOW
-                t = clamp((x - y + BASE) / (2 * BASE))
-                for cov, col in ((outer[i], mix(OUTER_FROM, OUTER_TO, t)), (inner[i], mix(INNER_FROM, INNER_TO, t)), (vein[i], WHITE)):
-                    if cov > 0:
-                        cov = min(cov, 1.0)
-                        out_alpha = cov + alpha * (1 - cov)
-                        color = tuple((c * cov + o * alpha * (1 - cov)) / out_alpha for c, o in zip(col, color))
-                        alpha = out_alpha
+            if layer == 'mono':
+                # Одноцветная иконка: рамка щита и лист, прожилки прорезаны.
+                values = [min(cov[i], 1.0) for cov, _ in layers]
+                vein = max(values[4:])
+                pixels.append((WHITE, max(values[0] - values[1], values[2] * (1 - vein))))
+                continue
+            color, alpha = (WHITE, 0.0) if small else (mix(BG_TOP, BG_BOTTOM, y / BASE), 1.0)
+            for cov, tint in layers:
+                c = min(cov[i], 1.0)
+                if c > 0:
+                    out_alpha = c + alpha * (1 - c)
+                    color = tuple((n * c + o * alpha * (1 - c)) / out_alpha for n, o in zip(tint, color))
+                    alpha = out_alpha
             pixels.append((color, alpha))
     return pixels
 
@@ -215,7 +242,6 @@ def write_png(path, size, pixels, with_alpha):
 if __name__ == '__main__':
     cache = {}
     for relative, size, layer in OUTPUTS:
-        base_layer = 'full' if layer == 'full' else layer
-        if base_layer not in cache:
-            cache[base_layer] = render_base(base_layer)
-        write_png(MOBILE / relative, size, downsample(cache[base_layer], size), layer == 'foreground')
+        if layer not in cache:
+            cache[layer] = render_base(layer)
+        write_png(MOBILE / relative, size, downsample(cache[layer], size), layer in ('foreground', 'mono'))

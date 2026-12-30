@@ -1,4 +1,4 @@
-import { EMPTY_ANSWERS, triage } from './triage';
+import { EMPTY_ANSWERS, triage, parseHubSymptoms } from './triage';
 
 describe('triage', () => {
   it('ничего не отмечено — уровня нет', () => {
@@ -31,5 +31,17 @@ describe('triage', () => {
       doctorReasons: ['riskGroup'],
     });
     expect(triage({ ...EMPTY_ANSWERS, riskGroups: ['pregnant'] }).level).toBe('none');
+  });
+});
+
+describe('отмеченное на первом экране AINA Care', () => {
+  it('читает известные симптомы и выбрасывает чужое', () => {
+    expect(parseHubSymptoms('fever,nausea,<script>')).toEqual(expect.arrayContaining(['nausea', 'fever']));
+    expect(parseHubSymptoms('fever,nausea,<script>')).toHaveLength(2);
+    expect(parseHubSymptoms(undefined)).toEqual([]);
+  });
+
+  it('обезвоживание без уточнений ведёт к врачу, а не «наблюдать дома»', () => {
+    expect(triage({ ...EMPTY_ANSWERS, dehydration: ['suspected'] }).level).toBe('doctor');
   });
 });

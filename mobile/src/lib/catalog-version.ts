@@ -27,3 +27,9 @@ export function catalogBaseUrl(own: string | null | undefined, supabaseUrl: stri
   const supabase = supabaseUrl?.trim().replace(/\/$/, '');
   return supabase ? `${supabase}/storage/v1/object/public/catalog/` : null;
 }
+
+/** Дата сборки каталога из версии «2026-10-12-14994» → «12.10.2026» (последнее число — сколько в нём товаров). */
+export function catalogDate(version: string): string {
+  const [y, m, d] = version.split('-');
+  return y && m && d ? `${d}.${m}.${y}` : version;
+}

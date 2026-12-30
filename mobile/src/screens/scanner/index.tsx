@@ -15,22 +15,23 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { gradientStyles, useFillSize, useSvgId } from '@/components/gradient';
 import { Icon, type IconName } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
+import { BackButton } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
-import { Button, CenteredState, Segmented } from '@/components/ui';
+import { Button, CenteredState } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
 import { useT } from '@/i18n';
 import { recognizeIngredients } from '@/lib/ocr';
-import { motion, radius, spacing, springs, usePalette } from '@/theme';
+import { fontFor, motion, radius, shadows, spacing, springs, TOUCH_TARGET, usePalette } from '@/theme';
 
-/**
- * Зелёный «Состава», осветлённый для камеры: заметен на любом кадре — от тёмной полки до белой коробки.
- * Это прицел, а не оценка: вердикт товара появится словами на карточке.
- */
-const SCAN_INK = '#9BE27A';
+/** Линия поиска — ярко-зелёная, как в макете: заметна на любом кадре. Это прицел, а не оценка. */
+const SCAN_INK = '#4BE08E';
+/** Уголки прицела белые, пока код не найден. */
+const CORNER_INK = '#FFFFFF';
 /** «Нашёл»: изумрудный AINA, осветлённый для тёмного кадра (как акцент тёмной темы). */
 const FOUND_INK = '#4CC79A';
 /**
@@ -113,6 +114,7 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
       setStuck(false);
     };
   }, [searching]);
+  const [torch, setTorch] = useState(false);
   const [frameRect, setFrameRect] = useState<LayoutRectangle | null>(null);
   const [wrapRect, setWrapRect] = useState<LayoutRectangle | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,6 +124,8 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
         // Ушли с экрана раньше, чем открылась карточка (переключили вкладку) — не открываем её следом.
         if (openTimer.current) clearTimeout(openTimer.current);
         setFound(false);
+        // Фонарик не должен остаться включённым за спиной у человека.
+        setTorch(false);
       },
       [],
     ),
@@ -158,6 +162,11 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
 
   function openCompose(args: ComposeArgs) {
     router.push({ pathname: '/compose', params: { ...args, barcode: barcode ?? '' } });
+  }
+
+  function switchMode(next: ScanMode) {
+    setError(null);
+    setChosenMode(next);
   }
 
   async function captureIngredients() {
@@ -207,25 +216,12 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
           style={StyleSheet.absoluteFill}
           facing="back"
           autofocus="on"
+          enableTorch={torch}
           onCameraReady={() => setReady(true)}
           barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }}
           onBarcodeScanned={mode === 'barcode' ? onBarcodeScanned : undefined}
         />
       ) : null}
-
-      <View style={[styles.top, { paddingTop: insets.top + spacing.md }]}>
-        <Segmented
-          value={mode}
-          onChange={(value) => {
-            setError(null);
-            setChosenMode(value);
-          }}
-          options={[
-            { value: 'barcode', label: t('modeBarcode') },
-            { value: 'ingredients', label: t('modeIngredients') },
-          ]}
-        />
-      </View>
 
       <View pointerEvents="none" style={styles.frameWrap} onLayout={(event) => setWrapRect(event.nativeEvent.layout)}>
         {frameRect && wrapRect ? <ScanDim frame={frameRect} width={wrapRect.width} height={wrapRect.height} /> : null}
@@ -237,12 +233,31 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
         />
         <View style={styles.hintPill}>
           <ThemedText variant="callout" color="#FFFFFF" style={styles.hint}>
-            {error ?? (mode === 'barcode' ? t('hintBarcode') : t('hintIngredients'))}
+            {error ?? (mode === 'ingredients' ? t('hintIngredients') : stuck ? t('scanStuck') : t('hintBarcode'))}
           </ThemedText>
         </View>
       </View>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.lg }]}>
+      {/* Шапка поверх кадра: после рамки, чтобы затемнение её не накрывало. */}
+      <View style={[styles.top, { paddingTop: insets.top + spacing.xs }]}>
+        <TopShade />
+        <BackButton color="#FFFFFF" />
+        <ThemedText variant="headline" color="#FFFFFF" accessibilityRole="header" style={styles.title}>
+          {t('tabScanner')}
+        </ThemedText>
+        <PressableScale
+          accessibilityRole="switch"
+          accessibilityLabel={t('scanTorch')}
+          accessibilityState={{ checked: torch }}
+          onPress={() => setTorch((on) => !on)}
+          scaleTo={0.9}
+          style={[styles.torch, torch && styles.torchOn]}
+        >
+          <Icon name="torch" size={24} color={torch ? '#10231C' : '#FFFFFF'} filled={torch} />
+        </PressableScale>
+      </View>
+
+      <View style={styles.bottom}>
         {mode === 'ingredients' ? (
           busy ? (
             <View style={styles.busy}>
@@ -264,42 +279,55 @@ export function ScannerScreen({ initialMode, barcode }: { initialMode?: ScanMode
             </PressableScale>
           )
         ) : null}
-        {stuck ? (
-          <GlassButton
-            icon="camera-outline"
-            label={t('scanIngredients')}
-            onPress={() => {
-              setError(null);
-              setChosenMode('ingredients');
-            }}
-          />
-        ) : null}
-        <GlassButton icon="create-outline" label={t('enterManually')} quiet onPress={() => openCompose(EMPTY_COMPOSE)} />
+        <View style={styles.tiles}>
+          <ActionTile icon="keyboard" label={t('scanManual')} onPress={() => openCompose(EMPTY_COMPOSE)} />
+          {mode === 'barcode' ? (
+            <ActionTile icon="camera" label={t('scanPhoto')} onPress={() => switchMode('ingredients')} />
+          ) : (
+            <ActionTile icon="barcode" label={t('modeBarcode')} onPress={() => switchMode('barcode')} />
+          )}
+        </View>
       </View>
     </View>
   );
 }
 
-/**
- * «Стеклянная» кнопка поверх камеры — тот же материал, что круглые кнопки над фото товара (TopBar):
- * светлое матовое стекло с тёмным текстом читается на любом кадре, от тёмной полки до белой коробки.
- * `quiet` — второстепенное действие: ниже и с меньшим значком.
- */
-function GlassButton({ icon, label, onPress, quiet }: { icon: IconName; label: string; onPress: () => void; quiet?: boolean }) {
+/** Плитка действия под рамкой: непрозрачная, поэтому читается на любом кадре. */
+function ActionTile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const palette = usePalette();
   return (
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      scaleTo={0.95}
-      style={[styles.glass, quiet && styles.glassQuiet, { backgroundColor: palette.glass, borderColor: palette.glassBorder }]}
+      style={[styles.tile, shadows.float, { backgroundColor: palette.surface }]}
     >
-      <Icon name={icon} size={quiet ? 18 : 20} color={palette.text} />
-      <ThemedText variant={quiet ? 'subhead' : 'headline'} style={styles.glassLabel}>
+      <Icon name={icon} size={30} color={palette.accent} />
+      <ThemedText variant="subhead" style={styles.tileLabel} numberOfLines={2}>
         {label}
       </ThemedText>
     </PressableScale>
+  );
+}
+
+/** Тёмно-зелёная тень под шапкой: белые кнопки читаются и на светлом кадре. */
+function TopShade() {
+  const id = useSvgId('scan-top');
+  const [{ width, height }, onLayout] = useFillSize();
+  return (
+    <View style={gradientStyles.fillLayer} onLayout={onLayout}>
+      {width > 0 ? (
+        <Svg width={width} height={height}>
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#06402C" stopOpacity={0.92} />
+              <Stop offset="1" stopColor="#06402C" stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width={width} height={height} fill={`url(#${id})`} />
+        </Svg>
+      ) : null}
+    </View>
   );
 }
 
@@ -362,8 +390,8 @@ function ScanFrame({
   const ink = useAnimatedStyle(() => ({
     borderColor:
       warn.get() > 0
-        ? interpolateColor(warn.get(), [0, 1], [SCAN_INK, ERROR_INK])
-        : interpolateColor(tint.get(), [0, 1], [SCAN_INK, FOUND_INK]),
+        ? interpolateColor(warn.get(), [0, 1], [CORNER_INK, ERROR_INK])
+        : interpolateColor(tint.get(), [0, 1], [CORNER_INK, FOUND_INK]),
   }));
   const line = useAnimatedStyle(() => ({ opacity: 1 - tint.get() }));
   return (
@@ -389,11 +417,23 @@ const CORNER_WIDTH = 4;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000000' },
-  top: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.xxl,
+  },
+  title: { flex: 1, textAlign: 'center', ...fontFor('700') },
+  torch: { width: TOUCH_TARGET, height: TOUCH_TARGET, borderRadius: TOUCH_TARGET / 2, alignItems: 'center', justifyContent: 'center' },
+  torchOn: { backgroundColor: '#FFFFFF' },
+  frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: spacing.xl },
   frameBarcode: { width: '78%', aspectRatio: 2.2 },
   frameText: { width: '86%', aspectRatio: 0.8 },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: SCAN_INK },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: CORNER_INK },
   cornerTL: { top: 0, left: 0, borderTopWidth: CORNER_WIDTH, borderLeftWidth: CORNER_WIDTH, borderTopLeftRadius: radius.md },
   cornerTR: { top: 0, right: 0, borderTopWidth: CORNER_WIDTH, borderRightWidth: CORNER_WIDTH, borderTopRightRadius: radius.md },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: CORNER_WIDTH, borderLeftWidth: CORNER_WIDTH, borderBottomLeftRadius: radius.md },
@@ -427,7 +467,20 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.xl,
   },
   hint: { textAlign: 'center' },
-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center', gap: spacing.md },
+  // Снизу — запас под круглую кнопку сканера, которая поднимается над панелью вкладок.
+  bottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  tiles: { flexDirection: 'row', gap: spacing.md, alignSelf: 'stretch' },
+  tile: { flex: 1, minHeight: 92, padding: spacing.md, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  tileLabel: { textAlign: 'center', ...fontFor('600') },
   busy: { alignItems: 'center', gap: spacing.sm, height: 80, justifyContent: 'center' },
   shutter: {
     width: 80,
@@ -439,15 +492,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#FFFFFF' },
-  glass: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  glassQuiet: { minHeight: 44, paddingHorizontal: spacing.lg },
-  glassLabel: { fontWeight: '600' },
 });

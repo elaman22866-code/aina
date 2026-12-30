@@ -1,8 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useNews } from '@/hooks/use-news';
-import { useWatchAlerts } from '@/hooks/use-watch';
 import { useT } from '@/i18n';
 import { isDangerous, producerName, registryRecords } from '@/lib/registry';
 import { alertSource, producerProtocols, type WatchAlert } from '@/lib/watch';
@@ -13,40 +11,8 @@ import { openNews } from './news';
 import { Pill } from './pill';
 import { ThemedText } from './themed-text';
 
-const SHOWN = 3;
-
 /** «…среднегазированный.» → без точки в конце: дальше в строке идёт « · протокол». */
 const trimEnd = (text: string) => text.replace(/[.\s]+$/, '');
-
-/**
- * AINA Alert на «Главной»: производитель товара из истории или избранного есть в реестре нарушений
- * или бренд назван в новости о безопасности. Первые три — здесь, все и настройки — на экране `/alerts`.
- * Совпадение — по названию, поэтому оговорка та же, что в карточке. Каждое можно скрыть.
- */
-export function WatchAlerts() {
-  const t = useT();
-  const palette = usePalette();
-  const { feed } = useNews();
-  const { alerts, dismiss } = useWatchAlerts(feed?.items ?? []);
-  if (!alerts.length) return null;
-
-  return (
-    <View style={styles.wrap}>
-      {alerts.slice(0, SHOWN).map((alert) => (
-        <AlertCard key={alert.key} alert={alert} onDismiss={() => dismiss(alert.key)} />
-      ))}
-      <Pressable accessibilityRole="button" onPress={() => router.push('/alerts')} style={styles.all}>
-        <ThemedText variant="subhead" tone="accent" style={styles.action}>
-          {alerts.length > SHOWN ? t('alertsAllMore', { count: alerts.length - SHOWN }) : t('alertsAll')}
-        </ThemedText>
-      </Pressable>
-      <ThemedText variant="caption" tone="muted" style={styles.more}>
-        {t('registryNoticeCaveat')}
-      </ThemedText>
-      <View style={[styles.divider, { backgroundColor: palette.border }]} />
-    </View>
-  );
-}
 
 /** Метка источника: протокол КСЭК — официально; новость — сообщение СМИ, не подтверждение. */
 export function AlertSourcePill({ alert }: { alert: WatchAlert }) {
@@ -145,14 +111,10 @@ export function AlertCard({ alert, onDismiss, detailed }: { alert: WatchAlert; o
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   card: { flexDirection: 'row', borderRadius: radius.lg, borderWidth: 1 },
   body: { flex: 1, flexDirection: 'row', gap: spacing.md, padding: spacing.lg, paddingRight: 0 },
   text: { flex: 1, gap: spacing.xs },
   action: { ...fontFor('600') },
   close: { padding: spacing.md },
-  all: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
-  more: { paddingHorizontal: spacing.xs },
   protocols: { gap: 2, borderLeftWidth: 2, paddingLeft: spacing.sm, marginVertical: spacing.xs },
-  divider: { height: StyleSheet.hairlineWidth, marginTop: spacing.xs },
 });

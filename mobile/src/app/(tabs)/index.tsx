@@ -1,8 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
+import { HomeScreen } from '@/screens/home';
 
-import { type ScanMode, ScannerScreen } from '@/screens/scanner';
-
-export default function ScannerRoute() {
-  const { mode, barcode } = useLocalSearchParams<{ mode?: ScanMode; barcode?: string }>();
-  return <ScannerScreen initialMode={mode} barcode={barcode || undefined} />;
+export default function HomeRoute() {
+  return <HomeScreen />;
 }

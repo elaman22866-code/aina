@@ -1,6 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type LayoutChangeEvent, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -49,11 +48,10 @@ type PickerConfig = { title: string; value: string | number | null; options: Pic
  * Нажатие на полосу, страну или строку фильтрует весь экран.
  *
  * `producer` приходит с карточки товара («Открыть реестр»): экран открывается с записями
- * этого производителя. Вкладка пересоздаёт экран при каждом таком переходе (см. app/(tabs)/registry.tsx).
+ * этого производителя. Вкладка пересоздаёт экран при каждом таком переходе (см. app/registry.tsx).
  */
 export function RegistryScreen({ producer, header }: { producer?: number | null; header?: ReactNode }) {
   const { t, lang, colors } = useDash();
-  const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   const recordsY = useRef(0);
   const pendingScroll = useRef(false);
@@ -263,7 +261,7 @@ export function RegistryScreen({ producer, header }: { producer?: number | null;
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}
+        contentContainerStyle={styles.content}
       >
         {header}
         <Hero

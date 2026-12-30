@@ -221,6 +221,8 @@ export async function downloadedDictionaryRows(): Promise<{ kind: string; entry_
 export async function wipeLocalData() {
   const db = await getDb();
   await db.execAsync('DELETE FROM scans; DELETE FROM products; DELETE FROM favorites;');
+  // Недавние запросы поиска (lib/recent-queries.ts) — тоже личное.
+  await db.runAsync('DELETE FROM meta WHERE key = ?', 'search.recent');
 }
 
 // ---------- избранное ----------

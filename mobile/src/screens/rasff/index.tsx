@@ -1,6 +1,5 @@
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
@@ -43,7 +42,6 @@ const dmy = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.s
  */
 export function RasffScreen({ header }: { header?: ReactNode }) {
   const { t, tc, lang, colors } = useDash();
-  const insets = useSafeAreaInsets();
   const items = rasffItems();
   const [filters, setFilters] = useState<RasffFilters>(RASFF_DEFAULT);
   const [shown, setShown] = useState(PAGE);
@@ -64,7 +62,7 @@ export function RasffScreen({ header }: { header?: ReactNode }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}>
+      <ScrollView contentContainerStyle={styles.content}>
         {header}
 
         <View style={styles.hero}>

@@ -1,29 +1,20 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { HalalStatusCard } from '@/components/halal-status';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { Card, SectionTitle } from '@/components/ui';
 import { useT } from '@/i18n';
 import { CATALOG_INFO } from '@/lib/catalog';
-import { halalStatus } from '@/lib/halal';
+import { catalogDate } from '@/lib/catalog-version';
 import { labelCompleteness } from '@/lib/labeling';
 import type { ProductCard } from '@/lib/types';
 import { fontFor, radius, spacing, usePalette } from '@/theme';
 
-/** Дата сборки каталога из его версии «2026-10-12-14994» → «12.10.2026». */
-function catalogDate(): string {
-  const [y, m, d] = CATALOG_INFO.version.split('-');
-  return y && m && d ? `${d}.${m}.${y}` : CATALOG_INFO.version;
-}
-
 /**
- * «О продукте» — сведения, которые раньше были разбросаны или отсутствовали: штрихкод, производитель,
- * масса, срок годности (его в базе нет — честно говорим «смотрите на упаковке»), статус халал с источником,
- * полнота сведений в нашей базе и откуда они. Внизу — объяснение простым языком через ИИ-помощника.
+ * «О продукте» — производитель, масса, срок годности (его в базе нет — честно говорим «смотрите
+ * на упаковке»; штрихкод и HALAL стоят выше, в `summary.tsx`), полнота сведений в нашей базе и откуда они. Внизу — объяснение простым языком через ИИ-помощника.
  * Качество сведений, состав, аллергены и официальные нарушения на карточке разделены: этот блок — про данные.
  */
 export function AboutProduct({ card, sourceLabel }: { card: ProductCard; sourceLabel: string }) {
@@ -31,14 +22,12 @@ export function AboutProduct({ card, sourceLabel }: { card: ProductCard; sourceL
   const palette = usePalette();
   const completeness = labelCompleteness(card);
   const missing = completeness.items.filter((item) => !item.present).map((item) => t(`label_${item.key}`));
-  const status = useMemo(() => halalStatus(card.facts, new Date()), [card.facts]);
 
   const rows = [
-    { label: t('aboutBarcode'), value: card.barcode },
     { label: t('aboutManufacturer'), value: card.facts?.manufacturer ?? card.brand },
     { label: t('aboutQuantity'), value: card.quantity },
     { label: t('aboutExpiry'), value: t('aboutExpiryUnknown') },
-    { label: t('aboutSource'), value: card.facts ? `${sourceLabel} · ${t('aboutCatalogDate', { date: catalogDate() })}` : sourceLabel },
+    { label: t('aboutSource'), value: card.facts ? `${sourceLabel} · ${t('aboutCatalogDate', { date: catalogDate(CATALOG_INFO.version) })}` : sourceLabel },
   ].filter((row) => row.value);
 
   const explain = () => {
@@ -77,8 +66,6 @@ export function AboutProduct({ card, sourceLabel }: { card: ProductCard; sourceL
           </ThemedText>
         ) : null}
       </View>
-
-      <HalalStatusCard status={status} />
 
       {card.barcode ? (
         <PressableScale

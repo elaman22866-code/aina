@@ -8,7 +8,7 @@
 /** Частые симптомы — их отмечают, чтобы описать состояние; сами по себе срочности не дают. */
 export const COMMON_SYMPTOMS = ['nausea', 'vomiting', 'diarrhea', 'abdominalPain'] as const;
 /** Признаки обезвоживания. */
-export const DEHYDRATION_SIGNS = ['dryMouth', 'littleUrine', 'dizziness'] as const;
+export const DEHYDRATION_SIGNS = ['suspected', 'dryMouth', 'littleUrine', 'dizziness'] as const;
 /** «Красные флаги»: любой из них — срочная помощь. */
 export const RED_FLAGS = [
   'bloodStool',
@@ -78,3 +78,13 @@ export function triage(answers: SymptomAnswers): Triage {
 
 /** Экстренные номера Казахстана: 103 — скорая медицинская помощь, 112 — единая служба спасения. */
 export const EMERGENCY_NUMBERS = { ambulance: '103', unified: '112' } as const;
+
+/** Первый шаг на экране AINA Care: частые симптомы, температура и обезвоживание — одним списком. */
+export const HUB_SYMPTOMS = [...COMMON_SYMPTOMS, 'fever', 'dehydration'] as const;
+export type HubSymptom = (typeof HUB_SYMPTOMS)[number];
+
+/** «nausea,fever» из адреса экрана оценки — в список известных симптомов. */
+export function parseHubSymptoms(value: string | undefined): HubSymptom[] {
+  const codes = (value ?? '').split(',');
+  return HUB_SYMPTOMS.filter((code) => codes.includes(code));
+}

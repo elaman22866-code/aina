@@ -318,7 +318,7 @@ export function ProfileScreen() {
           <SectionTitle icon="notifications-outline" tint="teal">
             {t('servicesTitle')}
           </SectionTitle>
-          <Button title={t('alertsTitle')} variant="secondary" icon="notifications-outline" onPress={() => router.push('/alerts')} />
+          <Button title={t('alertsTitle')} variant="secondary" icon="notifications-outline" onPress={() => router.navigate('/alerts')} />
           <View style={[styles.serviceRow, { borderTopColor: palette.border }]}>
             <Icon name="storefront-outline" size={22} color={palette.muted} />
             <View style={styles.memberText}>

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
 import { Icon } from './icon';
@@ -6,7 +6,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { useT } from '@/i18n';
 import { EMERGENCY_NUMBERS } from '@/lib/care/triage';
-import { fontFor, radius, shadows, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
+import { fontFor, radius, spacing, TOUCH_TARGET, typography, usePalette } from '@/theme';
 
 /** Звонок на экстренный номер. Не открылся (планшет, веб) — говорим набрать вручную. */
 export async function callNumber(number: string, failText: string) {
@@ -17,56 +17,89 @@ export async function callNumber(number: string, failText: string) {
   }
 }
 
-/** Две красные кнопки «Вызвать 103» и «Вызвать 112», как в макете «Помощь при отравлении». */
+/** 103 — сплошная красная, 112 — с красной рамкой: первой при отравлении нужна скорая. */
 export function EmergencyCallBar() {
   const t = useT();
   const palette = usePalette();
   const numbers = [
-    { number: EMERGENCY_NUMBERS.ambulance, label: t('careCall103') },
-    { number: EMERGENCY_NUMBERS.unified, label: t('careCall112') },
+    { number: EMERGENCY_NUMBERS.ambulance, spoken: t('careCall103'), label: t('careAmbulance'), filled: true },
+    { number: EMERGENCY_NUMBERS.unified, spoken: t('careCall112'), label: t('careUnified'), filled: false },
   ];
   return (
     <View style={styles.callBar}>
-      {numbers.map(({ number, label }) => (
-        <PressableScale
-          key={number}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={() => callNumber(number, t('careCallFailed', { number }))}
-          style={[styles.callButton, shadows.card, { backgroundColor: palette.emergency }]}
-        >
-          <Icon name="call" size={18} color="#FFFFFF" />
-          <ThemedText variant="headline" color="#FFFFFF">
-            {label}
-          </ThemedText>
-        </PressableScale>
-      ))}
+      {numbers.map(({ number, spoken, label, filled }) => {
+        const ink = filled ? '#FFFFFF' : palette.dangerInk;
+        return (
+          <PressableScale
+            key={number}
+            accessibilityRole="button"
+            accessibilityLabel={spoken}
+            onPress={() => callNumber(number, t('careCallFailed', { number }))}
+            style={[
+              styles.callButton,
+              { backgroundColor: filled ? palette.emergency : palette.surface, borderColor: filled ? palette.emergency : palette.dangerInk },
+            ]}
+          >
+            <Icon name="call" size={22} color={ink} filled />
+            <View style={styles.shrink}>
+              <ThemedText variant="title3" color={ink}>
+                {number}
+              </ThemedText>
+              <ThemedText variant="caption" color={ink} numberOfLines={2}>
+                {label}
+              </ThemedText>
+            </View>
+          </PressableScale>
+        );
+      })}
     </View>
   );
 }
 
-/** Красная плашка «Немедленно обратитесь за медицинской помощью, если…» со списком признаков. */
-export function EmergencySigns() {
+function useEmergencyItems() {
+  const t = useT();
+  return [t('careEmergency1'), t('careEmergency2'), t('careEmergency3'), t('careEmergency4'), t('careEmergency5'), t('careEmergency6')];
+}
+
+function SignList({ items }: { items: string[] }) {
+  const palette = usePalette();
+  return items.map((item) => (
+    <View key={item} style={styles.signRow}>
+      <View style={[styles.dot, { backgroundColor: palette.dangerInk }]} />
+      <ThemedText variant="subhead" color={palette.dangerInk} style={styles.flex}>
+        {item}
+      </ThemedText>
+    </View>
+  ));
+}
+
+/** Коротко о тревожных признаках; полный список раскрывается здесь же. */
+export function UrgentSigns() {
   const t = useT();
   const palette = usePalette();
-  const items = [t('careEmergency1'), t('careEmergency2'), t('careEmergency3'), t('careEmergency4'), t('careEmergency5'), t('careEmergency6')];
+  const items = useEmergencyItems();
+  const [open, setOpen] = useState(false);
   return (
     <View style={[styles.signs, { backgroundColor: palette.dangerSoft }]}>
       <View style={styles.signsTitle}>
-        <Icon name="alert-circle" size={22} color={palette.dangerInk} />
-        <ThemedText variant="headline" color={palette.dangerInk} style={styles.flex}>
-          {t('careEmergencyTitle')}
+        <Icon name="alert" size={24} color={palette.dangerInk} />
+        <ThemedText variant="callout" color={palette.dangerInk} style={[styles.flex, styles.semibold]}>
+          {t('careUrgent')}
         </ThemedText>
       </View>
-      {items.map((item) => (
-        <View key={item} style={styles.signRow}>
-          <View style={[styles.dot, { backgroundColor: palette.dangerInk }]} />
-          <ThemedText variant="subhead" color={palette.dangerInk} style={styles.flex}>
-            {item}
-          </ThemedText>
-        </View>
-      ))}
-      <EmergencyCallBar />
+      {open ? <SignList items={items} /> : null}
+      <Pressable
+        onPress={() => setOpen((value) => !value)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        hitSlop={spacing.sm}
+        style={styles.more}
+      >
+        <ThemedText variant="subhead" color={palette.dangerInk} style={styles.bold}>
+          {t('careUrgentAll')}
+        </ThemedText>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={palette.dangerInk} />
+      </Pressable>
     </View>
   );
 }
@@ -171,6 +204,9 @@ export function CheckRow({ done, label, hint }: { done: boolean; label: string; 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { ...fontFor('700') },
+  semibold: { ...fontFor('600') },
+  shrink: { flexShrink: 1 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 32, marginLeft: 24 + spacing.sm },
   callBar: { flexDirection: 'row', gap: spacing.sm },
   callButton: {
     flex: 1,
@@ -178,8 +214,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    minHeight: TOUCH_TARGET + 8,
-    borderRadius: radius.md,
+    minHeight: 64,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
   },
   signs: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   signsTitle: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', marginBottom: spacing.xs },

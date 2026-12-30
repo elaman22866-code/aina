@@ -1,6 +1,6 @@
-// Цвета приложения. Мир AINA (12.10.2026, по макету пользователя): почти белый фон #F8FAF9, белые карточки,
-// мятные подложки #DDF3E8, бежевое тепло #F8EFE6, глубокий изумрудный бренд #0E7A58 и оранжевый #FF8500
-// для «внимание, важное». Красный — только опасность и экстренные действия (103, 112).
+// Цвета приложения. Облик с 29.12.2026 — по картинке пользователя: светлый мятный верх экранов, белые карточки,
+// глубокий изумруд бренда #0E7A58 и зелёный градиент главных кнопок. Красный — только опасность и экстренные
+// действия (103, 112), оранжевый — «внимание». Тёмная тема — те же роли на тёмно-зелёном.
 // Светофор оценки — отдельный слой со своим смыслом и своими цветами.
 //
 // Правило, которое нельзя нарушать: цвет никогда не единственный носитель смысла.
@@ -18,40 +18,39 @@ import { useScheme } from './scheme';
 export const BRAND = '#0E7A58';
 
 const light = {
-  background: '#F8FAF9',
+  background: '#F5FAF8',
   /** Фон карточек и панелей поверх background */
   surface: '#FFFFFF',
   /** Вторая ступень фона: нажатая строка, дорожка переключателя, скелетоны */
-  surfaceAlt: '#EEF5F1',
+  surfaceAlt: '#ECF5F0',
   /** Графит: основной текст (13,8 : 1 на фоне) */
-  text: '#263238',
-  muted: '#5C6B66',
-  border: '#E1EAE5',
+  text: '#10231C',
+  muted: '#5A6B64',
+  border: '#E1ECE6',
   /** Действие и выбор: кнопки, выбранная вкладка, ссылки */
   accent: BRAND,
   /** Мягкая мятная подложка выбранного: чипы, «таблетка» вкладки, подсказки */
-  accentSoft: '#DDF3E8',
+  accentSoft: '#D9F2E5',
   /** Текст и значки на accentSoft (6,1 : 1) */
   accentInk: '#0A5C42',
   onAccent: '#FFFFFF',
   /** Кнопки «опасно» и «вызвать 103»: белый текст на нём — 4,8 : 1 (макетный #EF4444 дал бы 3,8) */
-  danger: '#D32F2F',
+  danger: '#C4202D',
   /** Фон экстренных кнопок «Вызвать 103 / 112» под белый текст — один в обеих темах: тёмный `danger` светлый */
-  emergency: '#D32F2F',
-  dangerSoft: '#FDECEC',
-  dangerInk: '#B42318',
+  emergency: '#C4202D',
+  dangerSoft: '#FCE4E5',
+  dangerInk: '#A81722',
   warning: '#8A4B00',
   /** «Внимание, важное» — оранжевый макета; как фон только с тёмным текстом attentionInk */
   attention: '#FF8500',
-  attentionSoft: '#FFF0DF',
-  attentionInk: '#8A4300',
+  attentionSoft: '#FFE8D2',
+  attentionInk: '#8F4400',
   success: '#0F6B4D',
   /** Бежевое тепло макета: подложки советов и сцен */
   beige: '#F8EFE6',
-  /** Пастельные шапки экранов: мята → бежевый и тёплое свечение в углу */
-  heroFrom: '#DDF3E8',
-  heroTo: '#F8EFE6',
-  heroGlow: '#FFE2C4',
+  /** Верх экрана: светлая мята сверху вниз растворяется в фоне */
+  heroFrom: '#DFF4EA',
+  heroTo: '#F5FAF8',
   /** «Стекло» — полупрозрачные карточки и кнопки поверх пастели */
   glass: 'rgba(255,255,255,0.72)',
   glassBorder: 'rgba(255,255,255,0.95)',
@@ -61,6 +60,17 @@ const light = {
    * и фото выглядит вырезанной наклейкой. Поэтому под фото белый в обеих темах; без фото — обычный фон.
    */
   photoBackdrop: '#FFFFFF',
+  /** Слово AINA в логотипе */
+  wordmark: '#0A6B4B',
+  /** Фирменная заливка главных кнопок и баннеров (BrandGradient); белый текст — от 4,9 : 1 в обеих темах */
+  buttonFrom: '#0F8059',
+  buttonTo: '#07573B',
+  onButton: '#FFFFFF',
+  /** Голубая карточка — вторая рядом с мятной (претензия продавцу) */
+  blueSoft: '#DCEDFC',
+  blueInk: '#1A5FAD',
+  /** Подсветка спорных слов в составе; рядом всегда есть подпись, цвет не единственный */
+  highlight: '#FFE9A8',
 };
 
 const dark: typeof light = {
@@ -68,14 +78,14 @@ const dark: typeof light = {
   surface: '#16201D',
   surfaceAlt: '#1C2A26',
   text: '#E8F1ED',
-  muted: '#9BB0A8',
+  muted: '#9BB0A7',
   border: '#26362F',
   accent: '#4CC79A',
   accentSoft: '#123A2D',
   accentInk: '#6FDDB2',
   onAccent: '#06241A',
   danger: '#F07167',
-  emergency: '#D32F2F',
+  emergency: '#C4202D',
   dangerSoft: '#3B1A18',
   dangerInk: '#FF8A80',
   warning: '#E8B14C',
@@ -85,11 +95,17 @@ const dark: typeof light = {
   success: '#5FD3A6',
   beige: '#2A241E',
   heroFrom: '#123329',
-  heroTo: '#2E2620',
-  heroGlow: '#3A2A1C',
+  heroTo: '#0E1513',
   glass: 'rgba(22,32,29,0.72)',
   glassBorder: 'rgba(255,255,255,0.08)',
   photoBackdrop: '#FFFFFF',
+  wordmark: '#6FDDB2',
+  buttonFrom: '#0F8059',
+  buttonTo: '#0A6B4B',
+  onButton: '#FFFFFF',
+  blueSoft: '#16293D',
+  blueInk: '#8DBDF5',
+  highlight: '#55430F',
 };
 
 export type Palette = typeof light;
@@ -162,8 +178,8 @@ export function useMacroColors(): Record<Macro, string> {
 /** Светофор одинаков в обеих темах: это опорный знак, он не должен «плавать». */
 export const RISK_COLORS: Record<Risk, { fill: string; onFill: string }> = {
   green: { fill: '#1E8E3E', onFill: '#FFFFFF' },
-  yellow: { fill: '#F2A900', onFill: '#1B1B1B' },
-  red: { fill: '#D93025', onFill: '#FFFFFF' },
+  yellow: { fill: '#F2B600', onFill: '#1B1B1B' },
+  red: { fill: '#D32F2F', onFill: '#FFFFFF' },
   unknown: { fill: '#8A949A', onFill: '#FFFFFF' },
 };
 

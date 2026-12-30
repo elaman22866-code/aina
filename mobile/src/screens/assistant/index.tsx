@@ -3,12 +3,12 @@ import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View }
 
 import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
-import { HeroIconButton, ScreenHero } from '@/components/screen-hero';
+import { HeaderButton, ScreenHeader } from '@/components/screen-hero';
 import { ThemedText } from '@/components/themed-text';
 import { type IconName, SectionTitle } from '@/components/ui';
 import { type Messages, useT } from '@/i18n';
 import { SUGGESTIONS } from '@/lib/assistant/suggestions';
-import { fontFor, radius, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
+import { fontFor, shadows, spacing, type Tint, TOUCH_TARGET, typography, usePalette, useTints } from '@/theme';
 
 import { ChatMessage } from './message';
 import { type ChatItem, useAssistantChat } from './use-chat';
@@ -63,10 +63,9 @@ export function AssistantScreen({ ask, askId }: { ask?: string; askId?: string }
       style={[styles.screen, { backgroundColor: palette.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScreenHero
-        title={t('tabAssistant')}
-        subtitle={hasChat ? undefined : t('asstEmptyTitle')}
-        right={hasChat ? <HeroIconButton icon="create-outline" label={t('asstNewChat')} onPress={reset} /> : null}
+      <ScreenHeader
+        title={t('tileAssistant')}
+        right={hasChat ? <HeaderButton icon="create-outline" label={t('asstNewChat')} onPress={reset} /> : null}
       />
       <FlatList
         ref={list}
@@ -79,6 +78,9 @@ export function AssistantScreen({ ask, askId }: { ask?: string; askId?: string }
         onContentSizeChange={() => hasChat && list.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
           <View style={styles.intro}>
+            <ThemedText variant="title2" accessibilityRole="header">
+              {t('asstEmptyTitle')}
+            </ThemedText>
             <ThemedText variant="subhead" tone="muted">
               {t('asstEmptyText')}
             </ThemedText>
@@ -141,9 +143,9 @@ export function AssistantScreen({ ask, askId }: { ask?: string; askId?: string }
           disabled={!canSend}
           onPress={() => submit()}
           scaleTo={0.9}
-          style={[styles.send, canSend && shadows.card, { backgroundColor: canSend ? palette.accent : palette.border }]}
+          style={[styles.send, canSend && shadows.card, { backgroundColor: canSend ? palette.buttonTo : palette.border }]}
         >
-          <Icon name="arrow-up" size={22} color={palette.onAccent} />
+          <Icon name="arrow-up" size={22} color={canSend ? palette.onButton : palette.muted} />
         </PressableScale>
       </View>
     </KeyboardAvoidingView>
@@ -158,7 +160,9 @@ const styles = StyleSheet.create({
   group: { gap: spacing.sm, marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    borderRadius: radius.pill,
+    // Длинная подсказка переносится на вторую строку, а не уходит за край экрана.
+    maxWidth: '100%',
+    borderRadius: 22,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     minHeight: TOUCH_TARGET,

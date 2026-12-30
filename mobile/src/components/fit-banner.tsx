@@ -7,9 +7,10 @@ import { type Messages, useT } from '@/i18n';
 import { dictionaryName } from '@/lib/dictionary';
 import type { Fit, FitReason } from '@/lib/fit';
 import { fitReasonText } from '@/lib/fit-text';
-import { fontFor, FIT_COLORS, mixColors, motion, radius, RISK_COLORS, spacing, usePalette, useRiskSoft } from '@/theme';
+import { fontFor, FIT_COLORS, motion, radius, RISK_COLORS, shadows, spacing, usePalette } from '@/theme';
 
 import { Icon } from './icon';
+import { PressableScale } from './pressable-scale';
 import { riskLabelKey } from './score-badge';
 import { ScoreRing, useCountUp } from './score-ring';
 import { ThemedText } from './themed-text';
@@ -54,14 +55,23 @@ const VERDICT_FOR_KEY = {
  *
  * Шкала «из 100» — внутри кружка: голое «8» читается как «восемь из десяти», то есть «хорошо».
  */
-export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
+export function FitBanner({
+  fit,
+  coverage,
+  flagged,
+  onPress,
+}: {
+  fit: Fit;
+  coverage: number;
+  /** Что именно спорное — «сироп, сахар»; главное видно без перехода */
+  flagged?: string;
+  onPress?: () => void;
+}) {
   const t = useT();
   const palette = usePalette();
-  const soft = useRiskSoft();
   const { checks } = useProfile();
   // Цвет плашки — вердикт (с профилем) или светофор состава (без профиля).
   const tone: Risk = fit.personalized ? VERDICT_RISK[fit.verdict] : fit.composition;
-  const look = soft[tone];
   const title = !fit.personalized
     ? t(riskLabelKey(fit.composition))
     : checks.name
@@ -71,51 +81,51 @@ export function FitBanner({ fit, coverage }: { fit: Fit; coverage: number }) {
   // Цифра в кольце набирается вместе с дугой; диктор слышит итог сразу (accessibilityLabel плашки).
   const shownScore = useCountUp(fit.score ?? 0);
 
+  const hint = bannerHint(fit, coverage, t);
+
   return (
-    <Animated.View
-      entering={BANNER_ENTER}
-      style={[styles.banner, { backgroundColor: look.soft, borderColor: mixColors(look.soft, look.ink, 0.18) }]}
-      accessibilityRole="summary"
-      accessibilityLabel={`${title}. ${fit.score != null ? t('fitScore', { score: fit.score }) : ''}`}
-    >
-      <View style={styles.bannerText}>
-        <View style={styles.titleRow}>
-          {/* Значок рядом со словом: вердикт читается и без цвета, и в чёрно-белом режиме. */}
-          <View style={[styles.icon, { backgroundColor: RISK_COLORS[tone].fill }]}>
-            <Icon name={VERDICT_ICON[tone]} size={16} color={RISK_COLORS[tone].onFill} />
-          </View>
-          <ThemedText variant="title3" color={look.ink} style={styles.title}>
-            {title}
-          </ThemedText>
-        </View>
-        <ThemedText variant="subhead" color={palette.text}>
-          {bannerHint(fit, coverage, t)}
-        </ThemedText>
-      </View>
-      {fit.score != null ? (
-        <View style={styles.score}>
-          {/* Кольцо фиксировано по размеру: крупный системный шрифт увеличит цифры, но не разорвёт его.
-              Диск белый, дуга — цвет светофора состава: два разных факта, «Подходит вам» и «65», не смешиваются. */}
-          <ScoreRing
-            score={fit.score}
-            size={72}
-            stroke={6}
-            fill={palette.surface}
-            track={mixColors(look.soft, look.ink, 0.22)}
-            arc={RISK_COLORS[scoreRisk].fill}
-          >
-            <ThemedText variant="title3" color={soft[scoreRisk].ink} style={styles.scoreDigits} maxFontSizeMultiplier={1.3}>
+    <Animated.View entering={BANNER_ENTER}>
+      <PressableScale
+        onPress={onPress}
+        disabled={!onPress}
+        scaleTo={0.985}
+        accessibilityRole="button"
+        accessibilityLabel={[title, fit.score != null ? t('fitScore', { score: fit.score }) : null, flagged, hint].filter(Boolean).join('. ')}
+        style={[styles.banner, shadows.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      >
+        {fit.score != null ? (
+          // Кольцо фиксировано по размеру: крупный системный шрифт увеличит цифры, но не разорвёт его.
+          // Дуга — цвет светофора состава, значок у заголовка — вердикт: это два разных факта.
+          <ScoreRing score={fit.score} size={78} stroke={7} fill={palette.surface} track={palette.surfaceAlt} arc={RISK_COLORS[scoreRisk].fill}>
+            <ThemedText variant="title2" style={styles.scoreDigits} maxFontSizeMultiplier={1.2}>
               {shownScore}
             </ThemedText>
-            <ThemedText variant="caption" tone="muted" style={styles.scoreScale} maxFontSizeMultiplier={1.15}>
+            <ThemedText variant="caption" tone="muted" style={styles.scoreScale} maxFontSizeMultiplier={1.1}>
               {t('fitScoreOf')}
             </ThemedText>
           </ScoreRing>
-          <ThemedText variant="caption" color={palette.text}>
-            {t('fitScoreLabel')}
+        ) : null}
+        <View style={styles.bannerText}>
+          <View style={styles.titleRow}>
+            {/* Значок рядом со словом: вердикт читается и без цвета, и в чёрно-белом режиме. */}
+            <View style={[styles.icon, { backgroundColor: RISK_COLORS[tone].fill }]}>
+              <Icon name={VERDICT_ICON[tone]} size={14} color={RISK_COLORS[tone].onFill} />
+            </View>
+            <ThemedText variant="headline" style={styles.title}>
+              {title}
+            </ThemedText>
+          </View>
+          {flagged ? (
+            <ThemedText variant="subhead" tone="muted" numberOfLines={2}>
+              {flagged}
+            </ThemedText>
+          ) : null}
+          <ThemedText variant="subhead" tone="muted">
+            {hint}
           </ThemedText>
         </View>
-      ) : null}
+        {onPress ? <Icon name="forward" size={20} color={palette.accent} /> : null}
+      </PressableScale>
     </Animated.View>
   );
 }
@@ -182,17 +192,16 @@ export function useFitReasonText() {
 const styles = StyleSheet.create({
   banner: {
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
   },
-  bannerText: { flex: 1, gap: spacing.sm },
+  bannerText: { flex: 1, gap: spacing.xs },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  icon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  icon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   title: { flex: 1, ...fontFor('700') },
-  score: { alignItems: 'center', gap: spacing.xs },
   scoreDigits: { fontVariant: ['tabular-nums'], ...fontFor('800', 'display') },
   // Подпись шкалы прижата к цифрам: вместе они читаются как одно «8 из 100».
   scoreScale: { marginTop: -3 },

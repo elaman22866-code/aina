@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
@@ -96,7 +96,7 @@ export const Hero = memo(function Hero({
       <HeroBackground />
 
       <View style={styles.titles}>
-        <ThemedText variant="footnote" color={colors.gold} style={styles.eyebrow}>
+        <ThemedText variant="footnote" color={REGISTRY_HERO.textMuted} style={styles.eyebrow}>
           {t('registryEyebrow')}
         </ThemedText>
         <ThemedText variant="title1" color={REGISTRY_HERO.text} accessibilityRole="header">
@@ -195,8 +195,8 @@ export const Hero = memo(function Hero({
 });
 
 /**
- * Фон шапки как в исходном дашборде: диагональный градиент, свечение в правом верхнем углу
- * и золотой круг. Слой сам меряет себя: шапка растёт, когда появляются «таблетки» фильтров.
+ * Фон шапки: диагональный переход в зелёных цветах кнопок, без свечений — белый текст читается
+ * по всей площади. Слой сам меряет себя: шапка растёт, когда появляются «таблетки» фильтров.
  */
 export function HeroBackground() {
   const { colors } = useDash();
@@ -211,14 +211,8 @@ export function HeroBackground() {
               <Stop offset="0" stopColor={colors.heroFrom} />
               <Stop offset="1" stopColor={colors.heroTo} />
             </LinearGradient>
-            <RadialGradient id={`${id}-r`} cx="1" cy="0" r="1.3" fx="1" fy="0">
-              <Stop offset="0" stopColor={colors.heroGlow} stopOpacity={1} />
-              <Stop offset="0.55" stopColor={colors.heroGlow} stopOpacity={0} />
-            </RadialGradient>
           </Defs>
           <Rect width={width} height={height} fill={`url(#${id}-l)`} />
-          <Rect width={width} height={height} fill={`url(#${id}-r)`} />
-          <Circle cx={width - 70} cy={height - 50} r={130} fill={colors.gold} opacity={0.22} />
         </Svg>
       ) : null}
     </View>

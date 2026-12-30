@@ -9,7 +9,7 @@ import { Icon, type IconName } from './icon';
 import { Illustration, type IllustrationName } from './illustration';
 import { LeafLoader } from './leaf-loader';
 import { useSlidingIndicator } from './tabs';
-import { HeroGradient } from './gradient';
+import { BrandGradient } from './gradient';
 import { PressableScale } from './pressable-scale';
 import { ThemedText } from './themed-text';
 
@@ -26,7 +26,7 @@ type ButtonSize = 'md' | 'sm';
 function buttonLook(variant: ButtonVariant, palette: Palette) {
   switch (variant) {
     case 'primary':
-      return { background: palette.accent, border: palette.accent, color: palette.onAccent };
+      return { background: palette.buttonTo, border: palette.buttonTo, color: palette.onButton };
     case 'danger':
       return { background: palette.danger, border: palette.danger, color: palette.onAccent };
     case 'secondary':
@@ -79,6 +79,7 @@ export function Button({
         style,
       ]}
     >
+      {variant === 'primary' ? <BrandGradient radius={radius.md - 1} /> : null}
       {loading ? (
         <ActivityIndicator color={look.color} />
       ) : (
@@ -135,6 +136,7 @@ export function SectionTitle({
   tint?: Tint;
   action?: { label: string; onPress: () => void };
 }) {
+  const palette = usePalette();
   return (
     <View style={styles.sectionRow}>
       {icon ? <IconBadge icon={icon} tint={tint} /> : null}
@@ -146,6 +148,7 @@ export function SectionTitle({
           <ThemedText variant="subhead" tone="accent" style={styles.bold}>
             {action.label}
           </ThemedText>
+          <Icon name="forward" size={16} color={palette.accent} />
         </Pressable>
       ) : null}
     </View>
@@ -179,11 +182,10 @@ function FloatingIcon({ icon }: { icon: IconName }) {
   const palette = usePalette();
   return (
     <Animated.View
-      style={[styles.floatIcon, !reduced && floatStyles.float, !reduced && !focused && floatStyles.paused]}
+      style={[styles.floatIcon, { backgroundColor: palette.accentSoft }, !reduced && floatStyles.float, !reduced && !focused && floatStyles.paused]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <HeroGradient circles={false} />
       <Icon name={icon} size={32} color={palette.accentInk} />
     </Animated.View>
   );
@@ -334,7 +336,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: spacing.lg, gap: spacing.md },
   badge: { alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  sectionAction: { minHeight: 32, justifyContent: 'center' },
+  sectionAction: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 2 },
   bold: { ...fontFor('700') },
   flex: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },

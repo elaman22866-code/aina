@@ -45,7 +45,17 @@ export type IllustrationName =
   | `category-${CategoryKey}`;
 
 /** Готовые рендеры. Пример: `'not-found': require('../../assets/images/3d/not-found.png'),` */
-const RENDERS: Partial<Record<IllustrationName, ImageSource | number>> = {};
+const RENDERS: Partial<Record<IllustrationName, ImageSource | number>> = {
+  'category-dairy': require('../../assets/images/3d/category-dairy.png'),
+  'category-sweets': require('../../assets/images/3d/category-sweets.png'),
+  'category-drinks': require('../../assets/images/3d/category-drinks.png'),
+  'category-snacks': require('../../assets/images/3d/category-snacks.png'),
+  'category-bread': require('../../assets/images/3d/category-bread.png'),
+  'category-meat': require('../../assets/images/3d/category-meat.png'),
+  'category-grains': require('../../assets/images/3d/category-grains.png'),
+  'category-sauces': require('../../assets/images/3d/category-sauces.png'),
+  'category-kids': require('../../assets/images/3d/category-kids.png'),
+};
 
 // --- Заглушки -------------------------------------------------------------------------------------
 

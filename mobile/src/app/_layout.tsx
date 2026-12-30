@@ -120,9 +120,11 @@ function RootStack() {
       screenOptions={{
         headerBackTitle: '',
         // Без этого шапка остаётся белой поверх тёмного экрана.
-        headerStyle: { backgroundColor: palette.surface },
+        headerStyle: { backgroundColor: palette.background },
+        headerShadowVisible: false,
+        headerTitleAlign: 'center',
         headerTintColor: palette.text,
-        headerTitleStyle: { fontFamily: fontFor('600').fontFamily },
+        headerTitleStyle: { fontFamily: fontFor('700').fontFamily },
         contentStyle: { backgroundColor: palette.background },
         // Единый вход стек-экранов: справа, с лёгким параллаксом предыдущего. На iOS это системный переход,
         // на Android по умолчанию было бы проявление снизу — берём тот же «iOS-сдвиг».
@@ -143,9 +145,11 @@ function RootStack() {
       <Stack.Screen name="compose" options={{ title: t('composeTitle'), presentation: 'modal' }} />
       <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
       <Stack.Screen name="member/[id]" options={{ title: t('familyTitle') }} />
-      {/* Разделы со своей пастельной шапкой (SectionHero) — одинаковой у всех трёх. */}
+      {/* Разделы со своей шапкой внутри экрана (ScreenHeader). */}
+      <Stack.Screen name="search" options={{ title: t('tabSearch'), headerShown: false, animation: 'fade' }} />
+      <Stack.Screen name="registry" options={{ title: t('tileRegistry'), headerShown: false }} />
+      <Stack.Screen name="assistant" options={{ title: t('tileAssistant'), headerShown: false }} />
       <Stack.Screen name="halal" options={{ title: t('halalTitle'), headerShown: false }} />
-      <Stack.Screen name="alerts" options={{ title: t('alertsTitle'), headerShown: false }} />
       <Stack.Screen name="care/index" options={{ title: t('careTitle'), headerShown: false }} />
       <Stack.Screen name="care/check" options={{ title: t('careCheckTitle') }} />
       <Stack.Screen name="care/incident/[id]" options={{ title: t('careIncidentTitle') }} />

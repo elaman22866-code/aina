@@ -89,7 +89,7 @@ export function ForMeTab({
               title={t('forMeSetupAction')}
               variant="secondary"
               size="sm"
-              onPress={() => router.push('/(tabs)/profile')}
+              onPress={() => router.push('/profile')}
             />
           </Card>
         ) : null}

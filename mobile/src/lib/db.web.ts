@@ -126,7 +126,9 @@ export async function downloadedDictionaryRows(): Promise<{ kind: string; entry_
 }
 
 export async function wipeLocalData() {
-  store = { ...empty, meta: store.meta, dictionary: store.dictionary };
+  // Недавние запросы поиска (lib/recent-queries.ts) — тоже личное.
+  const { 'search.recent': _recent, ...meta } = store.meta;
+  store = { ...empty, meta, dictionary: store.dictionary };
   write();
 }
 
