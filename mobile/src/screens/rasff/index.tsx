@@ -68,7 +68,7 @@ export function RasffScreen({ header }: { header?: ReactNode }) {
         <View style={styles.hero}>
           <HeroBackground />
           <View style={styles.titles}>
-            <ThemedText variant="footnote" color={colors.gold} style={dashStyles.semibold}>
+            <ThemedText variant="footnote" color={REGISTRY_HERO.textMuted} style={dashStyles.semibold}>
               {t('rasffEyebrow')}
             </ThemedText>
             <ThemedText variant="title1" color={REGISTRY_HERO.text} accessibilityRole="header">
