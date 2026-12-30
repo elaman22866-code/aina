@@ -4,12 +4,13 @@
 // Ошибки Supabase приходят на английском, поэтому здесь они превращаются в код,
 // которому экран находит перевод в src/i18n.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 
-import { OTP_LENGTH } from '@/constants';
+import { ACCOUNTS_ENABLED, OTP_LENGTH, SUPABASE_URL } from '@/constants';
 
 import * as SecureStore from './secure-storage';
-import { getSupabase } from './supabase';
+import { authStorageKey, getSupabase } from './supabase';
 
 const GUEST_KEY = 'sostav.guest_mode';
 
@@ -129,6 +130,21 @@ export async function signOut(): Promise<void> {
   if (supabase) await supabase.auth.signOut();
 }
 
+/**
+ * Сессия, сохранённая на телефоне, — сразу и без сети, пусть даже с истёкшим токеном. Для запуска:
+ * `currentSession` с истёкшим токеном ждёт ответа сервера (при плохой связи — до 30 секунд).
+ */
+export async function storedSession(): Promise<Session | null> {
+  if (!ACCOUNTS_ENABLED) return null;
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(authStorageKey(SUPABASE_URL!))) ?? 'null') as Session | null;
+    return saved?.access_token && saved.refresh_token && saved.user?.id ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Действующая сессия. Истёкший токен обновляется на сервере, поэтому ответ может прийти не сразу. */
 export async function currentSession(): Promise<Session | null> {
   const supabase = getSupabase();
   if (!supabase) return null;
@@ -136,11 +152,17 @@ export async function currentSession(): Promise<Session | null> {
   return data.session;
 }
 
-/** Подписка на вход и выход. Возвращает функцию отписки. */
+/**
+ * Подписка на вход и выход. Возвращает функцию отписки. Пустая INITIAL_SESSION — не выход: она приходит
+ * и тогда, когда токен не удалось обновить без сети. О настоящем выходе сообщает SIGNED_OUT.
+ */
 export function onAuthChange(handler: (session: Session | null) => void): () => void {
   const supabase = getSupabase();
   if (!supabase) return () => {};
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => handler(session));
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION' && !session) return;
+    handler(session);
+  });
   return () => data.subscription.unsubscribe();
 }
 

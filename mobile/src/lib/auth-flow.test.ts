@@ -1,7 +1,9 @@
 // Вход, выход, регистрация и сброс пароля с подменённым Supabase: что уходит в сервис
 // и во что превращаются его ответы. Сеть не нужна.
 
-import { AuthError, currentSession, isGuest, onAuthChange, resendCode, setGuest, setPassword, signIn, signOut, signUp, verifyCode } from './auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { AuthError, currentSession, isGuest, onAuthChange, resendCode, setGuest, setPassword, signIn, signOut, signUp, storedSession, verifyCode } from './auth';
 
 type Result = { data?: unknown; error: { message: string; status?: number; code?: string } | null };
 
@@ -30,7 +32,12 @@ function fakeClient() {
 }
 
 let mockClient: ReturnType<typeof fakeClient> | null = null;
-jest.mock('./supabase', () => ({ getSupabase: () => mockClient }));
+jest.mock('./supabase', () => ({ getSupabase: () => mockClient, authStorageKey: () => 'sb-test-auth-token' }));
+jest.mock('@/constants', () => ({
+  ...jest.requireActual('@/constants'),
+  ACCOUNTS_ENABLED: true,
+  SUPABASE_URL: 'https://test.supabase.co',
+}));
 
 // Хранилище гостевого режима — в памяти, без нативного модуля.
 const mockStore = new Map<string, string>();
@@ -159,6 +166,30 @@ describe('вход и выход', () => {
     expect(handler).toHaveBeenCalledWith(SESSION);
     stop();
     expect(mockClient!.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('пустая INITIAL_SESSION — не выход, а SIGNED_OUT — выход', () => {
+    const handler = jest.fn();
+    onAuthChange(handler);
+    const emit = mockClient!.auth.onAuthStateChange.mock.calls[0][0];
+    handler.mockClear();
+    emit('INITIAL_SESSION', null);
+    expect(handler).not.toHaveBeenCalled();
+    emit('INITIAL_SESSION', SESSION);
+    expect(handler).toHaveBeenLastCalledWith(SESSION);
+    emit('SIGNED_OUT', null);
+    expect(handler).toHaveBeenLastCalledWith(null);
+  });
+
+  it('сохранённая сессия читается с телефона без обращения к серверу, даже с истёкшим токеном', async () => {
+    const expired = { ...SESSION, refresh_token: 'refresh', expires_at: 1 };
+    await AsyncStorage.setItem('sb-test-auth-token', JSON.stringify(expired));
+    expect(await storedSession()).toEqual(expired);
+    expect(mockClient!.auth.getSession).not.toHaveBeenCalled();
+    await AsyncStorage.setItem('sb-test-auth-token', '{битый json');
+    expect(await storedSession()).toBeNull();
+    await AsyncStorage.removeItem('sb-test-auth-token');
+    expect(await storedSession()).toBeNull();
   });
 
   it('новый пароль после сброса: короткий не уходит в сервис', async () => {

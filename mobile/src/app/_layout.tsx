@@ -3,9 +3,10 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { LeafLoader } from '@/components/leaf-loader';
 import { SERVER_ENABLED } from '@/constants';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ProfileProvider, useProfile } from '@/hooks/use-profile';
@@ -17,16 +18,24 @@ import { flushSubmissions } from '@/lib/submissions';
 import { refreshDictionary, syncHistory } from '@/lib/sync';
 import { FONT_FILES, fontFor, loadThemePreference, usePalette } from '@/theme';
 
-// Заставка держится, пока не загрузились шрифт, профиль и вход: иначе первый кадр нарисуется
-// системным шрифтом и «прыгнет», когда подгрузится свой.
+// Системная заставка держится, пока не прочитано оформление; дальше до готовности — знак AINA на фоне темы.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** Сколько ждать после первого экрана, прежде чем занять поток словарём и каталогом. */
+const WARM_UP_DELAY_MS = 1200;
 
 function BackgroundSync() {
   useEffect(() => {
-    // Словарь и каталог строятся заранее, чтобы первый скан не ждал индекса синонимов.
-    getLexicon().catch(() => {});
-    // Свежий каталог из облака — раз в сутки, в фоне; заработает со следующего запуска.
-    updateCatalogInBackground();
+    const warmUp = setTimeout(() => {
+      // Словарь и каталог строятся заранее, чтобы первый скан не ждал индекса синонимов.
+      getLexicon().catch(() => {});
+      // Свежий каталог из облака — раз в сутки, в фоне; заработает со следующего запуска.
+      updateCatalogInBackground();
+    }, WARM_UP_DELAY_MS);
+    return () => clearTimeout(warmUp);
+  }, []);
+
+  useEffect(() => {
     if (!SERVER_ENABLED) return;
     // С сервером: обновление словаря и выгрузка истории при запуске и возвращении в приложение.
     const run = () => {
@@ -59,15 +68,16 @@ const PUBLIC_ROUTES = ['welcome', 'sign-in', 'sign-up', 'verify', 'reset', 'new-
 /**
  * Пока аккаунтов нет (ключи Supabase не заданы) — приложение открывается сразу.
  * С аккаунтами: без сессии и без выбора «без аккаунта» пользователь попадает на экран входа.
+ * Возвращает true, пока этот переход не случился: «Главная» не должна мелькнуть перед приветствием.
  */
-function useAuthRedirect() {
+function useAuthRedirect(mounted: boolean) {
   const { enabled, ready, session, guest } = useAuth();
   const { ready: profileReady, profile } = useProfile();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (!enabled || !ready || !profileReady) return;
+    if (!mounted || !enabled || !ready || !profileReady) return;
     const route = segments[0] ?? '';
     const onPublicScreen = PUBLIC_ROUTES.includes(route);
     const signedIn = session !== null;
@@ -76,7 +86,9 @@ function useAuthRedirect() {
     else if (signedIn && onPublicScreen && route !== 'verify' && route !== 'new-password') {
       router.replace(profile.onboarded ? '/' : '/onboarding');
     }
-  }, [enabled, ready, profileReady, session, guest, profile.onboarded, segments, router]);
+  }, [mounted, enabled, ready, profileReady, session, guest, profile.onboarded, segments, router]);
+
+  return enabled && ready && session === null && !guest && !PUBLIC_ROUTES.includes(segments[0] ?? '');
 }
 
 function RootStack() {
@@ -92,13 +104,19 @@ function RootStack() {
     loadThemePreference().finally(() => setThemeReady(true));
   }, []);
   const ready = profileReady && authReady && themeReady && (fontsLoaded || fontsError !== null);
-  useAuthRedirect();
+  const redirecting = useAuthRedirect(ready);
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    if (themeReady) SplashScreen.hideAsync().catch(() => {});
+  }, [themeReady]);
 
-  if (!ready) return null;
+  // Пустой экран здесь выглядел бы чёрным и зависшим — показываем знак.
+  const launch = (
+    <View style={[styles.launch, { backgroundColor: palette.background }]}>
+      {themeReady ? <LeafLoader size={84} /> : null}
+    </View>
+  );
+  if (!ready) return launch;
 
   // На экранах входа крупный заголовок уже есть внутри экрана — в шапке он дублировался бы.
   // Шапка остаётся ради стрелки «назад» и сливается с фоном; title нужен для заголовка вкладки в вебе.
@@ -116,46 +134,50 @@ function RootStack() {
   const scanResultScreen = { ...productScreen, animation: 'fade' as const };
 
   return (
-    <Stack
-      screenOptions={{
-        headerBackTitle: '',
-        // Без этого шапка остаётся белой поверх тёмного экрана.
-        headerStyle: { backgroundColor: palette.background },
-        headerShadowVisible: false,
-        headerTitleAlign: 'center',
-        headerTintColor: palette.text,
-        headerTitleStyle: { fontFamily: fontFor('700').fontFamily },
-        contentStyle: { backgroundColor: palette.background },
-        // Единый вход стек-экранов: справа, с лёгким параллаксом предыдущего. На iOS это системный переход,
-        // на Android по умолчанию было бы проявление снизу — берём тот же «iOS-сдвиг».
-        animation: Platform.OS === 'android' ? 'ios_from_right' : 'default',
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="welcome" options={{ headerShown: false }} />
-      <Stack.Screen name="sign-in" options={bareHeader(t('signInTitle'))} />
-      <Stack.Screen name="sign-up" options={bareHeader(t('signUpTitle'))} />
-      <Stack.Screen name="verify" options={bareHeader(t('verifyTitle'))} />
-      <Stack.Screen name="reset" options={bareHeader(t('resetTitle'))} />
-      <Stack.Screen name="new-password" options={bareHeader(t('resetTitle'))} />
-      <Stack.Screen name="onboarding" options={{ ...bareHeader(t('onboardingTitle')), headerBackVisible: false }} />
-      <Stack.Screen name="barcode/[code]" options={scanResultScreen} />
-      <Stack.Screen name="product/[id]" options={productScreen} />
-      {/* Шторка: свайп вниз с резиновым сопротивлением на iOS — это действие поверх сканера, а не новый раздел. */}
-      <Stack.Screen name="compose" options={{ title: t('composeTitle'), presentation: 'modal' }} />
-      <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
-      <Stack.Screen name="member/[id]" options={{ title: t('familyTitle') }} />
-      {/* Разделы со своей шапкой внутри экрана (ScreenHeader). */}
-      <Stack.Screen name="search" options={{ title: t('tabSearch'), headerShown: false, animation: 'fade' }} />
-      <Stack.Screen name="registry" options={{ title: t('tileRegistry'), headerShown: false }} />
-      <Stack.Screen name="assistant" options={{ title: t('tileAssistant'), headerShown: false }} />
-      <Stack.Screen name="halal" options={{ title: t('halalTitle'), headerShown: false }} />
-      <Stack.Screen name="care/index" options={{ title: t('careTitle'), headerShown: false }} />
-      <Stack.Screen name="care/check" options={{ title: t('careCheckTitle') }} />
-      <Stack.Screen name="care/incident/[id]" options={{ title: t('careIncidentTitle') }} />
-      <Stack.Screen name="care/plan/[id]" options={{ title: t('carePlanTitle') }} />
-      <Stack.Screen name="care/document/[id]" options={{ title: t('careDocKsek') }} />
-    </Stack>
+    <>
+      <BackgroundSync />
+      <Stack
+        screenOptions={{
+          headerBackTitle: '',
+          // Без этого шапка остаётся белой поверх тёмного экрана.
+          headerStyle: { backgroundColor: palette.background },
+          headerShadowVisible: false,
+          headerTitleAlign: 'center',
+          headerTintColor: palette.text,
+          headerTitleStyle: { fontFamily: fontFor('700').fontFamily },
+          contentStyle: { backgroundColor: palette.background },
+          // Единый вход стек-экранов: справа, с лёгким параллаксом предыдущего. На iOS это системный переход,
+          // на Android по умолчанию было бы проявление снизу — берём тот же «iOS-сдвиг».
+          animation: Platform.OS === 'android' ? 'ios_from_right' : 'default',
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="sign-in" options={bareHeader(t('signInTitle'))} />
+        <Stack.Screen name="sign-up" options={bareHeader(t('signUpTitle'))} />
+        <Stack.Screen name="verify" options={bareHeader(t('verifyTitle'))} />
+        <Stack.Screen name="reset" options={bareHeader(t('resetTitle'))} />
+        <Stack.Screen name="new-password" options={bareHeader(t('resetTitle'))} />
+        <Stack.Screen name="onboarding" options={{ ...bareHeader(t('onboardingTitle')), headerBackVisible: false }} />
+        <Stack.Screen name="barcode/[code]" options={scanResultScreen} />
+        <Stack.Screen name="product/[id]" options={productScreen} />
+        {/* Шторка: свайп вниз с резиновым сопротивлением на iOS — это действие поверх сканера, а не новый раздел. */}
+        <Stack.Screen name="compose" options={{ title: t('composeTitle'), presentation: 'modal' }} />
+        <Stack.Screen name="news" options={{ title: t('newsTitle') }} />
+        <Stack.Screen name="member/[id]" options={{ title: t('familyTitle') }} />
+        {/* Разделы со своей шапкой внутри экрана (ScreenHeader). */}
+        <Stack.Screen name="search" options={{ title: t('tabSearch'), headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="registry" options={{ title: t('tileRegistry'), headerShown: false }} />
+        <Stack.Screen name="assistant" options={{ title: t('tileAssistant'), headerShown: false }} />
+        <Stack.Screen name="halal" options={{ title: t('halalTitle'), headerShown: false }} />
+        <Stack.Screen name="care/index" options={{ title: t('careTitle'), headerShown: false }} />
+        <Stack.Screen name="care/check" options={{ title: t('careCheckTitle') }} />
+        <Stack.Screen name="care/incident/[id]" options={{ title: t('careIncidentTitle') }} />
+        <Stack.Screen name="care/plan/[id]" options={{ title: t('carePlanTitle') }} />
+        <Stack.Screen name="care/document/[id]" options={{ title: t('careDocKsek') }} />
+      </Stack>
+      {redirecting ? <View style={StyleSheet.absoluteFill}>{launch}</View> : null}
+    </>
   );
 }
 
@@ -173,3 +195,7 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  launch: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});

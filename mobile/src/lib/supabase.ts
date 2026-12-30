@@ -14,12 +14,19 @@ import { ACCOUNTS_ENABLED, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/constants';
 
 let client: SupabaseClient | null = null;
 
+/**
+ * Под этим ключом supabase-js хранит сессию. Значение то же, что библиотека берёт сама: другой ключ
+ * разлогинил бы всех. Задан явно, чтобы `storedSession` (auth.ts) читал сессию без запроса в сеть.
+ */
+export const authStorageKey = (url: string) => `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+
 /** Клиент Supabase или null, если ключи не заданы. Вызывающий код обязан проверять null. */
 export function getSupabase(): SupabaseClient | null {
   if (!ACCOUNTS_ENABLED) return null;
   client ??= createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
     auth: {
       storage: AsyncStorage,
+      storageKey: authStorageKey(SUPABASE_URL!),
       autoRefreshToken: true,
       persistSession: true,
       // Вход по коду из письма, а не по ссылке: разбирать адрес возврата незачем.

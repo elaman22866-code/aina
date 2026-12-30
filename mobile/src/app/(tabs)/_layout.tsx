@@ -95,6 +95,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Свой фон вместо светлого по умолчанию: в тёмной теме он вспыхивал до первого кадра вкладки.
+        sceneStyle: { backgroundColor: palette.background },
         // Вкладки равны, поэтому не «едут» друг за другом: меняется только содержимое, кроссфейдом 120 мс.
         animation: 'fade',
         transitionSpec: { animation: 'timing', config: { duration: motion.fast } },
